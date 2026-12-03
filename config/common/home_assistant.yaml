@@ -1,6 +1,10 @@
 api:
   id: api_id
   on_client_connected:
+    - script.execute: control_leds
+  # Once Home Assistant has every entity and state. on_client_connected also fires for clients that
+  # don't subscribe to states, like `esphome logs`, which shouldn't end the boot initialisation.
+  on_client_synced:
     - lambda: id(init_in_progress) = false;
     - script.execute: control_leds
   on_client_disconnected:

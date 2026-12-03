@@ -63,31 +63,7 @@ select:
       - "Moderately sensitive"
       - "Very sensitive"
     on_value:
-      then:
-        - lambda: |-
-            // Probability cutoff values from Home Assistant Voice PE
-            // FAPH = False Accepts Per Hour (measured against Dinner Party Corpus)
-            // Lower cutoff = more sensitive but more false triggers
-            auto index = id(wake_word_sensitivity).active_index();
-            if (!index.has_value()) return;
-
-            switch (index.value()) {
-              case 0:  // Slightly sensitive (lowest false accepts)
-                id(okay_nabu).set_probability_cutoff(217);   // 0.85 threshold, ~0.000 FAPH
-                id(hey_jarvis).set_probability_cutoff(247);  // 0.97 threshold, ~0.563 FAPH
-                id(hey_mycroft).set_probability_cutoff(253); // 0.99 threshold, ~0.567 FAPH
-                break;
-              case 1:  // Moderately sensitive (balanced)
-                id(okay_nabu).set_probability_cutoff(176);   // 0.69 threshold, ~0.376 FAPH
-                id(hey_jarvis).set_probability_cutoff(235);  // 0.92 threshold, ~0.939 FAPH
-                id(hey_mycroft).set_probability_cutoff(242); // 0.95 threshold, ~1.502 FAPH
-                break;
-              case 2:  // Very sensitive (highest detection rate)
-                id(okay_nabu).set_probability_cutoff(143);   // 0.56 threshold, ~0.751 FAPH
-                id(hey_jarvis).set_probability_cutoff(212);  // 0.83 threshold, ~1.502 FAPH
-                id(hey_mycroft).set_probability_cutoff(237); // 0.93 threshold, ~1.878 FAPH
-                break;
-            }
+      - script.execute: apply_wake_word_sensitivity
 
 microphone:
   - platform: i2s_audio
@@ -164,9 +140,19 @@ micro_wake_word:
                   # freezes the XMOS DOA. Only here, so the on_end that follows always ends the
                   # conversation on the XMOS and resets the direction.
                   - script.execute: report_wake_word
+                  # Home Assistant verifies the wake word: light up now, and play no wake sound,
+                  # so the command can follow the wake word right away
                   - if:
                       condition:
-                        switch.is_on: wake_sound
+                        lambda: return id(va).is_wake_word_audio_active();
+                      then:
+                        - lambda: id(voice_assistant_phase) = ${voice_assist_waiting_for_command_phase_id};
+                        - script.execute: control_leds
+                  - if:
+                      condition:
+                        and:
+                          - switch.is_on: wake_sound
+                          - lambda: return !id(va).is_wake_word_audio_active();
                       then:
                         - script.execute:
                             id: play_sound
@@ -185,15 +171,26 @@ voice_assistant:
       channels: 0
     - microphone: sat1_mics
       channels: 1
+      # Channel 1 has no AGC. The same gain as the wake word engine (see micro_wake_word_gain_factor)
+      # keeps the resolution speech-to-text and wake word verification need after the 16-bit truncation.
+      gain_factor: ${micro_wake_word_gain_factor}
 
   media_player: external_media_player
   micro_wake_word: mww
+  # Audio from before a wake word, so Home Assistant can verify it. Only used when Home Assistant asks
+  # for it (2026.12 and later, with something that verifies every active wake word); otherwise the
+  # device behaves as without this block.
+  wake_word_audio:
+    buffer_duration: 1500ms
+    timeout: 2s
   use_wake_word: false
   tts_playback_start_timeout: ${tts_playback_start_timeout}
   noise_suppression_level: 0
   auto_gain: 0 dbfs
   volume_multiplier: 1
   on_client_connected:
+    # Home Assistant re-subscribes when it starts or stops asking for wake word audio
+    - script.execute: apply_wake_word_sensitivity
     - micro_wake_word.start:
     - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
     - script.execute: control_leds
@@ -225,11 +222,31 @@ voice_assistant:
 
   # When the voice assistant starts
   on_start:
-    # Apply audio ducking to reduce media volume during voice interaction
-    - mixer_speaker.apply_ducking:
-        id: media_mixing_input
-        decibel_reduction: 20
-        duration: 0.0s
+    # Apply audio ducking to reduce media volume during voice interaction. With wake word
+    # verification, only once Home Assistant accepts the wake word (on_wake_word_detected).
+    - if:
+        condition:
+          lambda: return !id(va).is_wake_word_audio_active();
+        then:
+          - mixer_speaker.apply_ducking:
+              id: media_mixing_input
+              decibel_reduction: 20
+              duration: 0.0s
+  # Home Assistant accepted the wake word
+  on_wake_word_detected:
+    - if:
+        condition:
+          lambda: return id(va).is_wake_word_audio_active();
+        then:
+          - mixer_speaker.apply_ducking:
+              id: media_mixing_input
+              decibel_reduction: 20
+              duration: 0.0s
+  # Home Assistant rejected the wake word: back to idle. on_end follows and resets the talker
+  # direction and beam steering.
+  on_wake_word_rejected:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+    - script.execute: control_leds
   on_listening:
     - lambda: id(voice_assistant_phase) = ${voice_assist_waiting_for_command_phase_id};
     - script.execute: control_leds
@@ -295,6 +312,43 @@ voice_assistant:
     - script.execute: control_leds
 
 script:
+  # Wake word probability cutoffs from Home Assistant Voice PE, as quantized uint8 values (float cutoff
+  # in the comments). FAPH = False Accepts Per Hour on the Dinner Party Corpus; lower cutoff = more
+  # sensitive. Only valid for the bundled models: okay_nabu@20241226.3, hey_jarvis@v2, hey_mycroft@v2.
+  # When Home Assistant verifies the wake word, microWakeWord only proposes detections, so the cutoffs
+  # drop; not while a timer rings, since stopping it by wake word isn't verified.
+  - id: apply_wake_word_sensitivity
+    then:
+      - lambda: |-
+          auto index = id(wake_word_sensitivity).active_index();
+          if (!index.has_value()) return;
+
+          if (id(va).is_wake_word_audio_active() && !id(timer_ringing).state) {
+            static const uint8_t VERIFIED_CUTOFFS[3] = {128, 102, 77};  // 0.50, 0.40, 0.30
+            const uint8_t cutoff = VERIFIED_CUTOFFS[index.value()];
+            id(okay_nabu).set_probability_cutoff(cutoff);
+            id(hey_jarvis).set_probability_cutoff(cutoff);
+            id(hey_mycroft).set_probability_cutoff(cutoff);
+            return;
+          }
+          switch (index.value()) {
+            case 0:  // Slightly sensitive (lowest false accepts)
+              id(okay_nabu).set_probability_cutoff(217);   // 0.85 threshold, ~0.000 FAPH
+              id(hey_jarvis).set_probability_cutoff(247);  // 0.97 threshold, ~0.563 FAPH
+              id(hey_mycroft).set_probability_cutoff(253); // 0.99 threshold, ~0.567 FAPH
+              break;
+            case 1:  // Moderately sensitive (balanced)
+              id(okay_nabu).set_probability_cutoff(176);   // 0.69 threshold, ~0.376 FAPH
+              id(hey_jarvis).set_probability_cutoff(235);  // 0.92 threshold, ~0.939 FAPH
+              id(hey_mycroft).set_probability_cutoff(242); // 0.95 threshold, ~1.502 FAPH
+              break;
+            case 2:  // Very sensitive (highest detection rate)
+              id(okay_nabu).set_probability_cutoff(143);   // 0.56 threshold, ~0.751 FAPH
+              id(hey_jarvis).set_probability_cutoff(212);  // 0.83 threshold, ~1.502 FAPH
+              id(hey_mycroft).set_probability_cutoff(237); // 0.93 threshold, ~1.878 FAPH
+              break;
+          }
+
   - id: activate_stop_word_once
     then:
       - delay: 1s

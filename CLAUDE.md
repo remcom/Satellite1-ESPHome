@@ -43,7 +43,7 @@ python3 scripts/run_clang_tidy.py --skip-regen <files>   # fast once compile_com
 - `satellite1/` - SPI link to the XMOS (audio settings, DoA, wake word steering, GPIO expander); platforms `sensor` (DoA), `update` (XMOS update entity), `memory_flasher`
 - `memory_flasher/` - XMOS flash writer (embedded or downloaded image, md5-checked)
 
-Everything else (i2s_audio full duplex bus, fusb302b, tas2780, pcm5122, resampler microphone, mixer, sendspin, media sources) comes from ESPHome core; the full duplex i2s_audio and fusb302b are new in 2026.11, hence `min_version: 2026.11.0`. fusb302b exposes the PD contract and voltage through `text_sensor`/`sensor` platforms, not inline keys.
+Everything else (i2s_audio full duplex bus, fusb302b, tas2780, pcm5122, resampler microphone, mixer, sendspin, media sources) comes from ESPHome core; the full duplex i2s_audio and fusb302b are new in 2026.11, and voice_assistant `wake_word_audio`, api `on_client_synced` and esp32 `enable_mbedtls_tls13` in 2026.12, hence `min_version: 2026.12.0`. ESP-IDF comes from `version: recommended` (6.1.1 since 2026.12). fusb302b exposes the PD contract and voltage through `text_sensor`/`sensor` platforms, not inline keys.
 
 ### Configuration Structure
 
