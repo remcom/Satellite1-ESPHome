@@ -73,12 +73,23 @@ sensor:
     state_class: measurement
     entity_category: "diagnostic"
     disabled_by_default: True
+    filters:
+      - delta: 2
+      - heartbeat:
+          period: 5min
+          optimistic: true
   - platform: internal_temperature
     name: Internal Temperature
     update_interval: 60s
     state_class: measurement
     device_class: temperature
     disabled_by_default: True
+    accuracy_decimals: 1
+    filters:
+      - delta: 0.5
+      - heartbeat:
+          period: 5min
+          optimistic: true
 
 text_sensor:
   - platform: uptime

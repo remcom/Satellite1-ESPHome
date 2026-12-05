@@ -6,9 +6,17 @@ sensor:
     temperature:
       name: Temperature
       id: temperature_sensor
+      accuracy_decimals: 1
       filters:
         - offset: ${temp_offset}
         - lambda: "return x + id(temp_offset_ui).state;"
+        # Only report real changes (the last decimal jitters), plus a value every 5 min so
+        # history and statistics keep getting points. optimistic passes values on right away;
+        # without it heartbeat holds every value back until its next interval.
+        - delta: 0.1
+        - heartbeat:
+            period: 5min
+            optimistic: true
     humidity:
       name: Humidity
       id: humidity_sensor
@@ -21,14 +29,25 @@ sensor:
             temperature_offset: !lambda "return ${temp_offset} + id(temp_offset_ui).state;"
         - offset: ${humidity_offset}
         - lambda: "return x + id(humidity_offset_ui).state;"
+        - delta: 0.5
+        - heartbeat:
+            period: 5min
+            optimistic: true
+      accuracy_decimals: 0
 
   - platform: ltr_als_ps
     address: 0x29
     type: ALS
     update_interval: 60s
-
-    # short variant of sensor definition:
-    ambient_light: "Ambient Light"
+    ambient_light:
+      name: "Ambient Light"
+      accuracy_decimals: 1
+      filters:
+        # Relative: lux spans 0 to tens of thousands, so a fixed step is either noise or too coarse
+        - delta: 10%
+        - heartbeat:
+            period: 5min
+            optimistic: true
 
 number:
   # Dynamically adjust the temperature and humidity offset.  Credit goes to Lewis over @ EverythingSmartHome.  I admire your work and hope to meet someday.  Beers on me.
