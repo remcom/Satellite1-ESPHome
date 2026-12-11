@@ -3,10 +3,15 @@ name: Build ESPHome firmware
 on:
   release:
     types: [published]
-  # Keeps the compiler cache warm for release builds, see `Restore ESPHome
-  # build cache` below.
-  schedule:
-    - cron: "17 4 * * 1"
+  # Saves the compiler cache for release builds, see `Restore ESPHome build
+  # cache` below. The bot's site-manifest commit uses GITHUB_TOKEN, which
+  # doesn't trigger workflows.
+  push:
+    branches: [main]
+    paths:
+      - config/**
+      - esphome/**
+      - requirements.txt
   workflow_dispatch:
 
 permissions:
@@ -39,8 +44,8 @@ jobs:
           sparse-checkout: requirements.txt
           sparse-checkout-cone-mode: false
 
-      # A release builds every variant. The scheduled run only warms the
-      # build cache, and the default variant's cache serves the others too.
+      # A release builds every variant. A push to main only saves the build
+      # cache, and the default variant's cache serves the others too.
       - name: Set version, channel and variants
         id: vars
         env:
@@ -138,8 +143,8 @@ jobs:
       # every release compiles all ~1850 objects from scratch (~4.5 of its ~6
       # minutes); ccache strips the build path, so one variant's cache serves
       # all four. A release runs on its tag ref and can only restore caches
-      # from the default branch, so the cache is saved by the scheduled run on
-      # main, and releases only read it.
+      # from the default branch, so the cache is saved by a push to main, and
+      # releases only read it.
       - name: Restore ESPHome build cache
         id: build-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -178,9 +183,9 @@ jobs:
           substitutions: |
             esp32_fw_version=${{ needs.prepare.outputs.version }}
 
-      # One cache per ESPHome version: a scheduled run with an exact hit has
-      # nothing new to add. Only the default branch saves: releases can't read
-      # a cache saved on any other branch. The restore above counts as use, which keeps the
+      # One cache per ESPHome version: a run with an exact hit has nothing new
+      # to add. Only the default branch saves: releases can't read a cache
+      # saved on any other branch. The restore above counts as use, which keeps the
       # cache from expiring (7 days unused) between releases.
       - name: Save ESPHome build cache
         id: save-cache
