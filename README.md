@@ -126,7 +126,7 @@ The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Micropho
 ### 🌡️ Sensors and diagnostics
 
 - **Temperature** and **Humidity** (AHT20), with humidity recomputed for the board's self-heating (Magnus formula); **Offset Temperature** / **Offset Humidity** sliders for calibration
-- **Ambient Light** (LTR-303), **Wi-Fi Signal RSSI**, **Internal Temperature**, **Uptime**
+- **Ambient Light** (LTR-303) with an **Ambient Light Calibration Factor** (0.1–5×, e.g. to match a lux meter), **Wi-Fi Signal RSSI**, **Internal Temperature**, **Uptime**
 - **USB-C Power Contract** — the USB-PD contract negotiated by the FUSB302B
 - **XMOS Firmware** version and variant
 - **XMOS audio quality** (hidden by default): **Echo Reduction**, **Echo Reduction Worst Mic**, **Echo Reference Drops** and clipped samples per channel, to check the echo canceller while music plays
@@ -166,10 +166,11 @@ As of December 2026: this fork **v2.0.4** (in beta), and the latest FutureProofH
 | Echo cancellation modes | Standard or Beamforming (AEC4), switched instantly with Microphone Setup | Standard only | Standard only |
 | XMOS update | Automatic at boot, plus an update entity with progress and failure reasons | Automatic at boot, plus flash buttons | Automatic at boot, plus flash buttons; resumes an interrupted recovery |
 | Speaker and line-out | One at a time, switches on jack detection | One at a time | Both at once, volume kept per output |
+| Power saving when idle | Speaker amplifier (TAS2780) and line-out DAC (PCM5122) powered down after about a minute without playback (idle or paused); the output not in use stays powered down | — (both stay on) | — (both stay on; the amplifier is only switched off while the XMOS is flashed) |
 | Radar | Separate LD2410 and LD2450 builds | Separate LD2410 and LD2450 builds | One build that detects the radar |
 | Wake words | Okay Nabu, Hey Jarvis, Hey Mycroft, Stop | Okay Nabu, Hey Jarvis, Stop | Okay Nabu, Hey Jarvis, Stop |
 | Wake word verification by Home Assistant | Yes (Home Assistant 2026.12 or newer) | — | — |
-| Ambient light calibration | — | — | Calibration factor in Home Assistant |
+| Ambient light calibration | Calibration factor in Home Assistant | — | Calibration factor in Home Assistant |
 | Secure build (encrypted NVS, signed OTA) | Yes | — | — |
 | XMOS audio quality sensors | Yes (hidden) | — | — |
 
