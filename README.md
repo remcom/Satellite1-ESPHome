@@ -128,7 +128,7 @@ The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Micropho
 - **Temperature** and **Humidity** (AHT20), with humidity recomputed for the board's self-heating (Magnus formula); **Offset Temperature** / **Offset Humidity** sliders for calibration
 - **Ambient Light** (LTR-303) with an **Ambient Light Calibration Factor** (0.1–5×, e.g. to match a lux meter), **Wi-Fi Signal RSSI**, **Internal Temperature**, **Uptime**
 - **USB-C Power Contract** — the USB-PD contract negotiated by the FUSB302B
-- **XMOS Firmware** version and variant
+- **XMOS Firmware** version, plus `, AEC4` while Echo Cancellation runs on all four mics
 - **XMOS audio quality** (hidden by default): **Echo Reduction**, **Echo Reduction Worst Mic**, **Echo Reference Drops** and clipped samples per channel, to check the echo canceller while music plays
 - Debug entities (hidden by default): heap, PSRAM, loop time, reset reason, XMOS reset/flash/erase buttons, safe-mode restart
 
@@ -147,7 +147,7 @@ The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Micropho
 
 This project tracks upstream ESPHome closely (currently **2026.11.1**), ships fixes for LED/timer/button logic and DAC power management as they're found, and runs `clang-tidy` and pre-commit linting on every change. It's a smaller, focused codebase maintained specifically for the Satellite1 hardware, with a release cadence built around getting fixes and upstream ESPHome improvements out quickly.
 
-Both this fork and the official [FutureProofHomes firmware](https://github.com/FutureProofHomes/Satellite1-ESPHome) target the same hardware and both build on Sendspin. The main differences are the release cadence and the XMOS firmware: this fork runs its own [XMOS firmware](https://github.com/remcom/Satellite1-XMOS) with direction of arrival, beamforming and the AEC4 variant.
+Both this fork and the official [FutureProofHomes firmware](https://github.com/FutureProofHomes/Satellite1-ESPHome) target the same hardware and both build on Sendspin. The main differences are the release cadence and the XMOS firmware: this fork runs its own [XMOS firmware](https://github.com/remcom/Satellite1-XMOS) with direction of arrival, beamforming and the AEC4 echo cancellation mode.
 
 ### Compared with the official firmware
 
@@ -217,7 +217,7 @@ What's left locally is the `satellite1` component (SPI link to the XMOS, its set
 - **Home Assistant** with a voice assistant pipeline configured (2026.6+ recommended for dual-channel audio)
 - **Music Assistant** with Sendspin for multi-room music (optional)
 - **Chrome or Edge** for the web installer
-- **To build yourself: ESPHome 2026.11.0 or newer**, which is also the version the Home Assistant ESPHome add-on ships with Home Assistant 2026.11. ESPHome 2026.10 and older refuse to build this firmware. The build downloads the XMOS image, so it needs internet
+- **To build yourself: ESPHome 2026.12.0 or newer** (also in the Home Assistant ESPHome add-on). ESPHome 2026.11 and older refuse to build this firmware. The build downloads the XMOS image, so it needs internet
 
 ### Recommended Setup
 

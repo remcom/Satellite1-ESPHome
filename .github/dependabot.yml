@@ -18,8 +18,6 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Amsterdam
-    # `dependencies` alone satisfies the PR Labels check in pr-labels.yml, so
-    # these PRs don't stall on a missing label.
     labels:
       - dependencies
       - ci
