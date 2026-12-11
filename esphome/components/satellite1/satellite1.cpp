@@ -120,6 +120,9 @@ std::string Satellite1::status_string() {
       std::string status(buffer);
       status += " (";
       status += xmos_fw_variant_to_str(this->xmos_fw_variant_);
+      if (this->aec_mode_ == AEC_MODE_RAW_MICS) {
+        status += ", AEC4";
+      }
       status += ')';
       return status;
     }
@@ -408,7 +411,11 @@ bool Satellite1::set_aec_mode(XMOSAecMode mode) {
     return false;
   }
   uint8_t payload = mode;
-  return this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::SET_AEC_MODE, &payload, 1);
+  if (!this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::SET_AEC_MODE, &payload, 1)) {
+    return false;
+  }
+  this->aec_mode_ = mode;
+  return true;
 }
 
 bool Satellite1::notify_wake_word(bool detected) {
@@ -465,6 +472,8 @@ bool Satellite1::dfu_get_fw_version_() {
 
   memcpy(this->xmos_fw_version_, version_resp, sizeof(this->xmos_fw_version_));
   this->dfu_get_fw_variant_();
+  // The XMOS starts in its default mode, until set_aec_mode() changes it
+  this->aec_mode_ = AEC_MODE_FRONTEND_FIRST;
   char buffer[FW_VERSION_STR_MAX_LEN];
   this->format_fw_version_(buffer, sizeof(buffer));
   ESP_LOGI(TAG, "XMOS Firmware Version: %s (%s)", buffer, xmos_fw_variant_to_str(this->xmos_fw_variant_));

@@ -74,5 +74,6 @@ text_sensor:
     icon: "mdi:memory"
     entity_category: "diagnostic"
     # Published by the satellite1 on_xmos_connected / on_xmos_no_response / on_xmos_detached triggers
+    # and when the echo canceller mode is set (common/xmos_audio.yaml)
     update_interval: never
 

@@ -247,7 +247,7 @@ All hidden by default, under **Diagnostic** on the device page.
 
 | Entity | What it does |
 |--------|--------------|
-| **XMOS Firmware** (text sensor, visible) | The running XMOS release and variant, e.g. `v2.0.2 (fixed_delay)`, or a status if the XMOS isn't reachable |
+| **XMOS Firmware** (text sensor, visible) | The running XMOS release and variant, e.g. `v2.0.2 (fixed_delay)`, with `, AEC4` added while Echo Cancellation runs on all four mics, or a status if the XMOS isn't reachable |
 | **XMOS Hardware Reset** | Resets the XMOS. The settings are sent again once it's back |
 | **XMOS Flash v2.0.2** | Downloads and flashes the image of this release. Mainly for testing; prefer the update entity |
 | **XMOS Flash Embedded FW** | Flashes the image embedded in the ESP firmware |

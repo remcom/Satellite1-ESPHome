@@ -229,6 +229,8 @@ class Satellite1 : public Component,
                    // One bank per XMOS GPIO port, all banks are read with a single status register update.
                    public gpio_expander::CachedGpioExpander<uint8_t, XMOS_GPIO_NUM_PINS> {
  public:
+  /// The XMOS release and variant, e.g. "v2.0.2 (fixed_delay)", with ", AEC4" while the echo canceller
+  /// runs on all four mics (set_aec_mode()), or the connection state.
   std::string status_string();
 
   Satellite1State get_state() const { return this->state_; }
@@ -438,6 +440,8 @@ class Satellite1 : public Component,
 
   Satellite1State state_{SAT_DETACHED_STATE};
   uint8_t xmos_fw_version_[XMOS_FW_VERSION_LEN]{};
+  /// The echo canceller mode last set on the XMOS; the XMOS default after every (re)connect.
+  XMOSAecMode aec_mode_{AEC_MODE_FRONTEND_FIRST};
   XMOSFwVariant xmos_fw_variant_{XMOS_FW_VARIANT_FIXED_DELAY};
   uint8_t connection_attempts_{0};
 

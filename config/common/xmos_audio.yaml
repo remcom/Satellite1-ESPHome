@@ -191,6 +191,10 @@ select:
     initial_option: "Mic front end channels"
     on_value:
       - lambda: id(satellite1_id).set_aec_mode(static_cast<satellite1::XMOSAecMode>(i));
+      # XMOS Firmware shows the mode
+      - text_sensor.template.publish:
+          id: xmos_firmware_version_text
+          state: !lambda 'return id(satellite1_id).status_string();'
       - script.execute: xmos_mic_setup_check
 
   # What moves the beam ("Beam") and the mic pair ("Follow talker"). A wake word steers at once
@@ -303,6 +307,10 @@ script:
           if (spk.has_value() && spk.value() <= satellite1::REF_MIX_LAST) {
             id(satellite1_id).set_ref_mix(static_cast<satellite1::XMOSRefMix>(spk.value()));
           }
+      # XMOS Firmware shows the echo canceller mode, known once it is set
+      - text_sensor.template.publish:
+          id: xmos_firmware_version_text
+          state: !lambda 'return id(satellite1_id).status_string();'
 
 interval:
   # Follow the talker while the voice assistant waits for or listens to a command
