@@ -1,4 +1,4 @@
-name: Build ESPHome firmware
+name: Build ESPHome firmware on release
 
 on:
   release:
@@ -153,7 +153,6 @@ jobs:
           OUTDIR: ${{ steps.build.outputs.name }}
         run: |
           set -euo pipefail
-
           if [ ! -d "$OUTDIR" ]; then
             echo "Build output directory '$OUTDIR' not found for ${DEVICE}"; exit 1;
           fi
