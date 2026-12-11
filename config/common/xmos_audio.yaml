@@ -175,7 +175,7 @@ select:
   # The mics the echo canceller runs on. "All four mics" cancels the echo before the beamformer, so
   # steering the beam doesn't make the echo canceller start over, and voice direction keeps working
   # while music plays. It costs more XMOS processing. Switching resets the echo canceller, so the
-  # echo comes through for a few seconds. Needs XMOS firmware after v2.0.2; older firmware ignores it.
+  # echo comes through for a few seconds. Needs XMOS firmware v2.0.3 or newer; older firmware ignores it.
   - platform: template
     name: "Echo Cancellation"
     id: xmos_aec_mode

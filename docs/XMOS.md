@@ -16,7 +16,7 @@ This guide covers:
 - [For people with their own YAML](#for-people-with-their-own-yaml)
 
 > [!CAUTION]
-> The XMOS firmware is **v2.0.2** from [remcom/Satellite1-XMOS](https://github.com/remcom/Satellite1-XMOS/releases). It comes from a fork and is **not an official FutureProofHomes release**. Direction of arrival was tuned mostly in simulation.
+> The XMOS firmware is **v2.0.3** from [remcom/Satellite1-XMOS](https://github.com/remcom/Satellite1-XMOS/releases). It comes from a fork and is **not an official FutureProofHomes release**. Direction of arrival was tuned mostly in simulation.
 
 ---
 
@@ -141,7 +141,7 @@ Which mics the echo canceller runs on, see [Two echo cancellation modes](#two-ec
 | **Mic front end channels** | Cancels the echo on the two channels Mic Mode picked (a pair, the average or the beams). Standard |
 | **All four mics** | Cancels the echo on all four mics, before Mic Mode combines them. Steering the beam or switching pairs doesn't disturb it, and voice direction keeps working while music plays. Used by **Cover off (AEC4)** |
 
-Switching resets the echo canceller, so the echo comes through for a few seconds. Needs XMOS firmware after v2.0.2; older firmware ignores it.
+Switching resets the echo canceller, so the echo comes through for a few seconds. Needs XMOS firmware v2.0.3 or newer; older firmware ignores it.
 
 ### Beam Steering
 
@@ -215,7 +215,7 @@ The XMOS estimates where speech comes from, using frequencies up to 3000 Hz (hig
 
 ### Automatic updates
 
-Each ESP firmware release is built for one XMOS release (currently `v2.0.2`). On the first boot after an ESP update that brings a new XMOS release, the device updates the XMOS by itself from the image embedded in the ESP firmware. It needs no internet, and your Microphone Setup and Echo Cancellation stay as they were.
+Each ESP firmware release is built for one XMOS release (currently `v2.0.3`). On the first boot after an ESP update that brings a new XMOS release, the device updates the XMOS by itself from the image embedded in the ESP firmware. It needs no internet, and your Microphone Setup and Echo Cancellation stay as they were.
 
 If the XMOS doesn't respond at all at boot (e.g. erased), the embedded image is installed automatically.
 
@@ -247,9 +247,9 @@ All hidden by default, under **Diagnostic** on the device page.
 
 | Entity | What it does |
 |--------|--------------|
-| **XMOS Firmware** (text sensor, visible) | The running XMOS release and variant, e.g. `v2.0.2 (fixed_delay)`, with `, AEC4` added while Echo Cancellation runs on all four mics, or a status if the XMOS isn't reachable |
+| **XMOS Firmware** (text sensor, visible) | The running XMOS release and variant, e.g. `v2.0.3 (fixed_delay)`, with `, AEC4` added while Echo Cancellation runs on all four mics, or a status if the XMOS isn't reachable |
 | **XMOS Hardware Reset** | Resets the XMOS. The settings are sent again once it's back |
-| **XMOS Flash v2.0.2** | Downloads and flashes the image of this release. Mainly for testing; prefer the update entity |
+| **XMOS Flash v2.0.3** | Downloads and flashes the image of this release. Mainly for testing; prefer the update entity |
 | **XMOS Flash Embedded FW** | Flashes the image embedded in the ESP firmware |
 | **XMOS Erase Chip** | Erases the XMOS flash. The XMOS stops working until something is flashed again (the next boot does that automatically) |
 | **XMOS Echo Reduction** | How much of the speaker's sound the echo canceller removes (ERLE), in dB, averaged over its mics. Meaningful **while something plays**; when you talk or the room is quiet it drops, that's expected. Higher is better: roughly 20 dB and up is good |
@@ -307,7 +307,7 @@ The boot-time XMOS update is in `on_xmos_connected` in [config/common/startup_ho
 
 | Substitution | Default | Where | What it does |
 |--------------|---------|-------|--------------|
-| `xmos_fw_version` | `"v2.0.2"` | `satellite1.base.yaml` | XMOS release this build installs |
+| `xmos_fw_version` | `"v2.0.3"` | `satellite1.base.yaml` | XMOS release this build installs |
 | `xmos_fw_release_url` | `https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}` | `satellite1.base.yaml` | Where the image is downloaded from at build time |
 | `xmos_preset_cover_on` | `"0, 1, 0, 1, 1, 1, 0"` | `xmos_firmware.yaml` | Audio settings of Cover on (Standard) |
 | `xmos_preset_cover_off` | `"4, 1, 0, 1, 1, 1, 1"` | `xmos_firmware.yaml` | Audio settings of Cover off (AEC4) |
@@ -383,4 +383,4 @@ All setters return `false` when the XMOS isn't connected or the firmware doesn't
 
 ### Compatibility
 
-The audio settings need 2.0 XMOS firmware with the audio servicer (device-control resource 230). **Beam** needs v2.0.0-alpha.5 or newer. Beam Steering, the wake word channel, Fast Speech Hold and the high-pass filter need v2.0.0-alpha.6 or newer. The echo reference mix (`set_ref_mix`) needs v2.0.1 or newer. The wake word timing (`log_wake_timing`, `read_wake_timing`) and Wake Word Level Control (`set_ch1_agc`) need v2.0.2 or newer. Echo Cancellation (`set_aec_mode`) needs the release after v2.0.2. Older firmware ignores them, and the DoA sensor logs a single warning. Firmware older than v2.0.0-beta.2 can't report its variant and is shown as `fixed_delay`.
+The audio settings need 2.0 XMOS firmware with the audio servicer (device-control resource 230). **Beam** needs v2.0.0-alpha.5 or newer. Beam Steering, the wake word channel, Fast Speech Hold and the high-pass filter need v2.0.0-alpha.6 or newer. The echo reference mix (`set_ref_mix`) needs v2.0.1 or newer. The wake word timing (`log_wake_timing`, `read_wake_timing`) and Wake Word Level Control (`set_ch1_agc`) need v2.0.2 or newer. Echo Cancellation (`set_aec_mode`) needs v2.0.3 or newer. Older firmware ignores them, and the DoA sensor logs a single warning. Firmware older than v2.0.0-beta.2 can't report its variant and is shown as `fixed_delay`.

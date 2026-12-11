@@ -4,7 +4,7 @@
 
 [![Stable](https://img.shields.io/badge/Stable-v2.0.3-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.3)
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.11.1-blue)](https://esphome.io)
-[![XMOS](https://img.shields.io/badge/XMOS-v2.0.2-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.2)
+[![XMOS](https://img.shields.io/badge/XMOS-v2.0.3-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.3)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatible-green)](https://www.home-assistant.io/)
 [![License](https://img.shields.io/badge/License-Same%20as%20upstream-lightgrey)](LICENSE)
 
@@ -158,7 +158,7 @@ Latest releases, as of November 2026: this fork **v2.0.3**, FutureProofHomes [**
 | | This fork v2.0.3 | FPH v0.2.1 | FPH v0.2.2-beta.0 |
 | --- | --- | --- | --- |
 | ESPHome | 2026.11.1 | 2026.7.3 | 2026.10.2 |
-| XMOS firmware it installs | v2.0.2 (this fork's) | v1.0.3 | v1.1.0-beta.1 |
+| XMOS firmware it installs | v2.0.3 (this fork's) | v1.0.3 | v1.1.0-beta.1 |
 | Drivers kept locally | `satellite1`, `memory_flasher`; everything else from ESPHome core | + `i2s_audio`, `fusb302b`, `tas2780`, `satellite1_radar` | + `ltr_als_ps`, `speaker_source` |
 | Music bit depth | 24-bit (32-bit mixer) | 16-bit | 16-bit |
 | Mic settings in Home Assistant | Microphone Setup, Mic Mode, Beam Steering, Mic Gain, Wake Word Channel and more | — | — |
@@ -173,7 +173,7 @@ Latest releases, as of November 2026: this fork **v2.0.3**, FutureProofHomes [**
 
 **XMOS firmware**
 
-| | This fork [v2.0.2](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.2) | FPH v1.0.3 | FPH [v1.1.0-beta.2](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.1.0-beta.2) |
+| | This fork [v2.0.3](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.3) | FPH v1.0.3 | FPH [v1.1.0-beta.2](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.1.0-beta.2) |
 | --- | --- | --- | --- |
 | Microphones | All four | Two | All four, AEC residuals averaged |
 | Voice library | lib_voice 2.0.0 | fwk_voice | fwk_voice 0.9.0 |
@@ -287,7 +287,7 @@ esphome logs config/satellite1.yaml
 | `micro_wake_word_task_core` | `"1"` | CPU core for wake word inference |
 | `micro_wake_word_ring_buffer_duration` | `250ms` | How far the wake word engine may fall behind |
 | `tts_playback_start_timeout` | `5s` | How long a spoken reply may take to start |
-| `xmos_fw_version` | `"v2.0.2"` | XMOS release to install |
+| `xmos_fw_version` | `"v2.0.3"` | XMOS release to install |
 | `doa_led_offset` / `doa_led_clockwise` | `"0"` / `"true"` | Direction Indicator calibration |
 
 More XMOS-related options are in the [XMOS guide](docs/XMOS.md#for-people-with-their-own-yaml).
