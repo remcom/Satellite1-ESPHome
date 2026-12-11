@@ -4,7 +4,7 @@
 
 [![Stable](https://img.shields.io/badge/Stable-v2.0.3-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.3)
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.11.1-blue)](https://esphome.io)
-[![XMOS](https://img.shields.io/badge/XMOS-v2.0.2-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.2)
+[![XMOS](https://img.shields.io/badge/XMOS-v2.0.3-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.3)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatible-green)](https://www.home-assistant.io/)
 [![License](https://img.shields.io/badge/License-Same%20as%20upstream-lightgrey)](LICENSE)
 
@@ -76,28 +76,28 @@ The XMOS chip on the HAT processes all four microphones: high-pass filter, echo 
 
 | Feature | Entity |
 |---------|--------|
-| One choice for the firmware variant and its audio settings | **Microphone Setup** — Cover on (Standard), Cover off (Beamforming, AEC4), Custom |
+| One choice for the echo cancellation mode and its audio settings | **Microphone Setup** — Cover on (Standard), Cover off (Beamforming, AEC4), Custom |
 | Choose the mics or a beam | **Mic Mode** — East/West pair, North/South pair, Average, Follow talker, Beam |
 | Turn the beam towards a wake word, and hold it there | **Beam Steering** — Wake word only, Follow speech, Fixed |
 | Mic level | **Mic Gain** (0–30 dB) |
 | LED pointing at where it listens | **Direction Indicator** |
 | Voice direction for automations | **Voice Direction**, **Voice Direction Confidence** |
-| Fine tuning | **Wake Word Channel**, **Fast Speech Hold**, **Mic High-Pass Filter**, **Wake Word Level Control** |
+| Fine tuning | **Echo Cancellation**, **Wake Word Channel**, **Fast Speech Hold**, **Mic High-Pass Filter**, **Wake Word Level Control** |
 | XMOS firmware install and progress | **XMOS Firmware Update** |
 
-**Two XMOS firmware variants:**
+**Two echo cancellation modes, one XMOS firmware:**
 
-| Variant | Summary |
+| Mode | Summary |
 |---------|---------|
-| **Standard (fixed delay)** | The default. Echo cancellation on the selected mic pair. Embedded in the ESP firmware, so it can always be reinstalled offline |
-| **Beamforming (AEC4)** | Echo cancellation on all four mics before the beamformer, so steering the beam doesn't make echo cancellation start over. Downloaded when installed. Recommended with the top cover removed |
+| **Standard** | The default. Echo cancellation on the selected mic pair |
+| **Beamforming (AEC4)** | Echo cancellation on all four mics before the beamformer, so steering the beam doesn't make echo cancellation start over. Recommended with the top cover removed |
 
-Pick **Microphone Setup** *Cover on* or *Cover off*: it loads the recommended audio settings and reflashes the XMOS to the matching variant right away. Mic Mode, Beam Steering and the fine tuning settings are hidden by default; changing one makes Microphone Setup *Custom*.
+The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Microphone Setup** *Cover on* or *Cover off*: it loads the recommended audio settings and switches the mode right away, without reflashing. Mic Mode, Beam Steering and the fine tuning settings are hidden by default; changing one makes Microphone Setup *Custom*.
 
 > [!IMPORTANT]
 > Beam, Follow talker, Beam Steering and the Direction Indicator need the **top cover removed** for now; with the cover on, use a fixed mic pair or Average.
 
-📖 **Full guide: [docs/XMOS.md](docs/XMOS.md)** — how each setting works, how to switch variants, recommended setups, recovery and troubleshooting.
+📖 **Full guide: [docs/XMOS.md](docs/XMOS.md)** — how each setting works, the two echo cancellation modes, recommended setups, recovery and troubleshooting.
 
 ### 💡 LED ring
 
@@ -126,9 +126,9 @@ Pick **Microphone Setup** *Cover on* or *Cover off*: it loads the recommended au
 ### 🌡️ Sensors and diagnostics
 
 - **Temperature** and **Humidity** (AHT20), with humidity recomputed for the board's self-heating (Magnus formula); **Offset Temperature** / **Offset Humidity** sliders for calibration
-- **Ambient Light** (LTR-303), **Wi-Fi Signal RSSI**, **Internal Temperature**, **Uptime**
+- **Ambient Light** (LTR-303) with an **Ambient Light Calibration Factor** (0.1–5×, e.g. to match a lux meter), **Wi-Fi Signal RSSI**, **Internal Temperature**, **Uptime**
 - **USB-C Power Contract** — the USB-PD contract negotiated by the FUSB302B
-- **XMOS Firmware** version and variant
+- **XMOS Firmware** version, plus `, AEC4` while Echo Cancellation runs on all four mics
 - **XMOS audio quality** (hidden by default): **Echo Reduction**, **Echo Reduction Worst Mic**, **Echo Reference Drops** and clipped samples per channel, to check the echo canceller while music plays
 - Debug entities (hidden by default): heap, PSRAM, loop time, reset reason, XMOS reset/flash/erase buttons, safe-mode restart
 
@@ -147,37 +147,40 @@ Pick **Microphone Setup** *Cover on* or *Cover off*: it loads the recommended au
 
 This project tracks upstream ESPHome closely (currently **2026.11.1**), ships fixes for LED/timer/button logic and DAC power management as they're found, and runs `clang-tidy` and pre-commit linting on every change. It's a smaller, focused codebase maintained specifically for the Satellite1 hardware, with a release cadence built around getting fixes and upstream ESPHome improvements out quickly.
 
-Both this fork and the official [FutureProofHomes firmware](https://github.com/FutureProofHomes/Satellite1-ESPHome) target the same hardware and both build on Sendspin. The main differences are the release cadence and the XMOS firmware: this fork runs its own [XMOS firmware](https://github.com/remcom/Satellite1-XMOS) with direction of arrival, beamforming and the AEC4 variant.
+Both this fork and the official [FutureProofHomes firmware](https://github.com/FutureProofHomes/Satellite1-ESPHome) target the same hardware and both build on Sendspin. The main differences are the release cadence and the XMOS firmware: this fork runs its own [XMOS firmware](https://github.com/remcom/Satellite1-XMOS) with direction of arrival, beamforming and the AEC4 echo cancellation mode.
 
 ### Compared with the official firmware
 
-Latest releases, as of November 2026: this fork **v2.0.3**, FutureProofHomes [**v0.2.1**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.1) (stable) and [**v0.2.2-beta.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2-beta.0) (beta).
+As of December 2026: this fork **v2.0.4** (in beta), and the latest FutureProofHomes releases, [**v0.2.1**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.1) (stable) and [**v0.2.2-beta.1**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2-beta.1) (beta).
 
 **ESP firmware**
 
-| | This fork v2.0.3 | FPH v0.2.1 | FPH v0.2.2-beta.0 |
+| | This fork v2.0.4 | FPH v0.2.1 | FPH v0.2.2-beta.1 |
 | --- | --- | --- | --- |
-| ESPHome | 2026.11.1 | 2026.7.3 | 2026.10.2 |
-| XMOS firmware it installs | v2.0.2 (this fork's) | v1.0.3 | v1.1.0-beta.1 |
+| ESPHome | 2026.12.0b3 (ESP-IDF 6.1.1) | 2026.7.3 | 2026.10.2 |
+| XMOS firmware it installs | v2.0.3 (this fork's) | v1.0.3 | v1.1.0-beta.2 |
 | Drivers kept locally | `satellite1`, `memory_flasher`; everything else from ESPHome core | + `i2s_audio`, `fusb302b`, `tas2780`, `satellite1_radar` | + `ltr_als_ps`, `speaker_source` |
 | Music bit depth | 24-bit (32-bit mixer) | 16-bit | 16-bit |
 | Mic settings in Home Assistant | Microphone Setup, Mic Mode, Beam Steering, Mic Gain, Wake Word Channel and more | — | — |
 | Direction of arrival | Voice Direction sensors, Direction Indicator on the LED ring | — | — |
-| XMOS firmware variants | Standard or Beamforming (AEC4), picked with Microphone Setup | Standard only | Standard only |
-| XMOS update | Automatic at boot, plus an update entity with progress, failure reasons and fallback to the embedded image | Automatic at boot, plus flash buttons | Automatic at boot, plus flash buttons |
+| Echo cancellation modes | Standard or Beamforming (AEC4), switched instantly with Microphone Setup | Standard only | Standard only |
+| XMOS update | Automatic at boot, plus an update entity with progress and failure reasons | Automatic at boot, plus flash buttons | Automatic at boot, plus flash buttons; resumes an interrupted recovery |
 | Speaker and line-out | One at a time, switches on jack detection | One at a time | Both at once, volume kept per output |
+| Power saving when idle | Speaker amplifier (TAS2780) and line-out DAC (PCM5122) powered down after about a minute without playback (idle or paused); the output not in use stays powered down | — (both stay on) | — (both stay on; the amplifier is only switched off while the XMOS is flashed) |
 | Radar | Separate LD2410 and LD2450 builds | Separate LD2410 and LD2450 builds | One build that detects the radar |
 | Wake words | Okay Nabu, Hey Jarvis, Hey Mycroft, Stop | Okay Nabu, Hey Jarvis, Stop | Okay Nabu, Hey Jarvis, Stop |
+| Wake word verification by Home Assistant | Yes (Home Assistant 2026.12 or newer) | — | — |
+| Ambient light calibration | Calibration factor in Home Assistant | — | Calibration factor in Home Assistant |
 | Secure build (encrypted NVS, signed OTA) | Yes | — | — |
 | XMOS audio quality sensors | Yes (hidden) | — | — |
 
 **XMOS firmware**
 
-| | This fork [v2.0.2](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.2) | FPH v1.0.3 | FPH [v1.1.0-beta.2](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.1.0-beta.2) |
+| | This fork [v2.0.3](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.3) | FPH v1.0.3 | FPH [v1.1.0-beta.2](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.1.0-beta.2) |
 | --- | --- | --- | --- |
 | Microphones | All four | Two | All four, AEC residuals averaged |
 | Voice library | lib_voice 2.0.0 | fwk_voice | fwk_voice 0.9.0 |
-| Variants | `fixed_delay` and `aec4` (echo cancellation on all four mics before the beamformer) | `fixed_delay` | `fixed_delay` |
+| Echo cancellation modes | One image with two modes, switched at runtime: on the front end channels, or on all four mics before the beamformer (the former `aec4` variant) | One (`fixed_delay`) | One (`fixed_delay`) |
 | Direction of arrival | GCC-PHAT on both mic pairs, with steady noise (TV, fan) removed | — | — |
 | Beamforming | Beam at the talker plus a blocking beam, steered to the wake word | — | — |
 | Echo reference | Mono, matched to the speaker channel the TAS2780 plays (L+R, left or right) | Stereo | Mono, always L+R |
@@ -214,7 +217,7 @@ What's left locally is the `satellite1` component (SPI link to the XMOS, its set
 - **Home Assistant** with a voice assistant pipeline configured (2026.6+ recommended for dual-channel audio)
 - **Music Assistant** with Sendspin for multi-room music (optional)
 - **Chrome or Edge** for the web installer
-- **To build yourself: ESPHome 2026.11.0 or newer**, which is also the version the Home Assistant ESPHome add-on ships with Home Assistant 2026.11. ESPHome 2026.10 and older refuse to build this firmware. The build downloads the XMOS image, so it needs internet
+- **To build yourself: ESPHome 2026.12.0 or newer** (also in the Home Assistant ESPHome add-on). ESPHome 2026.11 and older refuse to build this firmware. The build downloads the XMOS image, so it needs internet
 
 ### Recommended Setup
 
@@ -287,7 +290,7 @@ esphome logs config/satellite1.yaml
 | `micro_wake_word_task_core` | `"1"` | CPU core for wake word inference |
 | `micro_wake_word_ring_buffer_duration` | `250ms` | How far the wake word engine may fall behind |
 | `tts_playback_start_timeout` | `5s` | How long a spoken reply may take to start |
-| `xmos_fw_version` | `"v2.0.2"` | XMOS release to install |
+| `xmos_fw_version` | `"v2.0.3"` | XMOS release to install |
 | `doa_led_offset` / `doa_led_clockwise` | `"0"` / `"true"` | Direction Indicator calibration |
 
 More XMOS-related options are in the [XMOS guide](docs/XMOS.md#for-people-with-their-own-yaml).
@@ -305,11 +308,11 @@ No. It's an independent, community-maintained fork of their open-source firmware
 **Can I switch back to the official firmware later?**
 Yes. Both target the same hardware; reflash over USB or OTA at any time. The XMOS is reflashed by whichever firmware you install.
 
-**Which XMOS variant should I use?**
+**Which Microphone Setup should I use?**
 Set **Microphone Setup** to match your device: *Cover on (Standard)*, or *Cover off (Beamforming, AEC4)* once you've removed the top cover. See [docs/XMOS.md](docs/XMOS.md).
 
 **Does it work without internet?**
-Voice control works fully locally with a local Home Assistant pipeline. Installing the AEC4 XMOS variant and OTA updates need internet; the Standard XMOS variant is always available offline.
+Voice control works fully locally with a local Home Assistant pipeline. OTA updates need internet; the XMOS firmware is embedded in the ESP firmware, so both Microphone Setup presets work offline.
 
 ---
 

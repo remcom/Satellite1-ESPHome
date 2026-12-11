@@ -40,29 +40,14 @@ satellite1:
     then:
       - delay: 1s
       - script.execute: control_leds
-      # Before the boot-time update decides which variant to install. Also run from the base config.
+      # Before the boot-time update replaces an aec4 firmware, whose variant it reads. Also run from
+      # the base config.
       - script.execute: xmos_mic_setup_check
-      - script.execute: xmos_update_target_variant
       - if:
           condition:
             - lambda: return id(init_in_progress);
             - lambda: return id(xflash).has_image_embedded();
             - lambda: return !id(xflash).match_embedded( id(satellite1_id).get_xmos_fw_version() );
           then:
-            # Update the XMOS to this build's release, keeping the firmware variant of Microphone Setup
-            - if:
-                condition:
-                  lambda: return id(xmos_update).get_target_variant() == satellite1::XMOS_FW_VARIANT_AEC4;
-                then:
-                  # The AEC4 image is downloaded. If WiFi doesn't come up or the download fails,
-                  # the standard image is installed instead (fallback 2) and "XMOS Firmware
-                  # Update" keeps offering AEC4, with the reason, until it is installed there.
-                  - wait_until:
-                      condition:
-                        wifi.connected:
-                      timeout: 60s
-                  - script.execute:
-                      id: xmos_install_selected_firmware
-                      fallback: 2
-                else:
-                  - memory_flasher.write_embedded_image:
+            # Update the XMOS to this build's release
+            - memory_flasher.write_embedded_image:

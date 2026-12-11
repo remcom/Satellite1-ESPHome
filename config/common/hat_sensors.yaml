@@ -41,8 +41,13 @@ sensor:
     update_interval: 60s
     ambient_light:
       name: "Ambient Light"
+      id: ambient_light_sensor
       accuracy_decimals: 1
       filters:
+        # Ambient Light Calibration Factor; 1.0 if it is ever out of range
+        - multiply: !lambda |-
+            const float factor = id(ambient_light_calibration_factor).state;
+            return std::isfinite(factor) && factor >= 0.1f && factor <= 5.0f ? factor : 1.0f;
         # Relative: lux spans 0 to tens of thousands, so a fixed step is either noise or too coarse
         - delta: 10%
         - heartbeat:
@@ -50,6 +55,34 @@ sensor:
             optimistic: true
 
 number:
+  # Scales Ambient Light, e.g. to match a lux meter held next to the device: set it to the
+  # meter's reading divided by the device's. A new factor is applied to the last reading at once,
+  # so it shows right away when it moves the reading by 10% or more (the delta filter above);
+  # smaller changes show with the next change in light.
+  - platform: template
+    name: "Ambient Light Calibration Factor"
+    id: ambient_light_calibration_factor
+    min_value: 0.1
+    max_value: 5
+    step: 0.01
+    initial_value: 1
+    restore_value: true
+    optimistic: true
+    update_interval: never
+    mode: box
+    entity_category: config
+    icon: "mdi:brightness-6"
+    on_value:
+      - lambda: |-
+          if (!id(ambient_light_sensor).has_state() || !std::isfinite(x) || x < 0.1f || x > 5.0f) {
+            return;
+          }
+          // From the raw reading, so changing the factor never compounds
+          const float raw = id(ambient_light_sensor).get_raw_state();
+          if (std::isfinite(raw)) {
+            id(ambient_light_sensor).publish_state(raw);
+          }
+
   # Dynamically adjust the temperature and humidity offset.  Credit goes to Lewis over @ EverythingSmartHome.  I admire your work and hope to meet someday.  Beers on me.
   - platform: template
     name: "Offset Temperature"

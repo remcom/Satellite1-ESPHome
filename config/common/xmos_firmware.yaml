@@ -1,25 +1,24 @@
-# Microphone Setup: one choice that picks the XMOS firmware variant and its recommended audio settings.
+# Microphone Setup: one choice for the recommended XMOS audio settings.
 #
-# - Cover on (Standard): the fixed delay firmware with the East/West mic pair. The firmware is
-#   embedded in this build, so it can always be installed, also without internet.
+# - Cover on (Standard): the echo canceller runs on the two channels of the East/West mic pair.
 # - Cover off (Beamforming, AEC4): the echo canceller runs on all four mics before the beamformer, so
 #   the beam gets echo-cancelled audio from every mic, and steering it doesn't make the echo canceller
-#   re-converge. Downloaded from the XMOS release when installed. It cancels against mono speaker
-#   audio, so on the stereo line-out stereo music is only partly cancelled.
-# - Custom: keeps the installed firmware and the audio settings as they are. Picked automatically when
-#   one of the preset's audio settings is changed by hand.
+#   re-converge. It cancels against mono speaker audio, so on the stereo line-out stereo music is only
+#   partly cancelled.
+# - Custom: keeps the audio settings as they are. Picked automatically when one of the preset's audio
+#   settings is changed by hand.
 #
-# Picking a preset loads its audio settings and, if it needs the other firmware variant, reflashes the
-# XMOS right away. The "XMOS Firmware Update" entity shows the progress, and after a failure the reason;
-# pressing Install there retries. The choice is kept across ESP updates, see the boot-time update in
-# satellite1.common.yaml.
+# Both presets run the same XMOS firmware, embedded in this build: picking one only changes settings,
+# the XMOS is never reflashed for it. Up to XMOS v2.0.2 they needed different firmware variants;
+# xmos_mic_setup_check carries the choice over. The "XMOS Firmware Update" entity installs this
+# build's XMOS release, see also the boot-time update in common/startup_hooks.yaml.
 
 substitutions:
   # Audio settings of the presets: indices into Mic Mode, Beam Steering and Wake Word Channel, then
-  # Fast Speech Hold, Mic High-Pass Filter and Wake Word Level Control (1 = on). See
-  # common/xmos_audio.yaml for the options.
-  xmos_preset_cover_on: "0, 1, 0, 1, 1, 1"   # East/West pair, Wake word only, Noise suppressed
-  xmos_preset_cover_off: "4, 1, 0, 1, 1, 1"  # Beam, Wake word only, Noise suppressed
+  # Fast Speech Hold, Mic High-Pass Filter and Wake Word Level Control (1 = on), then the index into
+  # Echo Cancellation. See common/xmos_audio.yaml for the options.
+  xmos_preset_cover_on: "0, 1, 0, 1, 1, 1, 0"   # East/West pair, Wake word only, Noise suppressed, front end channels
+  xmos_preset_cover_off: "4, 1, 0, 1, 1, 1, 1"  # Beam, Wake word only, Noise suppressed, all four mics
 
 globals:
   # False until Microphone Setup was matched to what the device ran before it existed, on the first
@@ -33,6 +32,12 @@ globals:
   - id: xmos_mic_setup_quiet
     type: bool
     restore_value: false
+    initial_value: 'false'
+  # False until Echo Cancellation was set from what the device ran before it existed (the XMOS
+  # firmware variant up to v2.0.2), on the first XMOS connect, see xmos_mic_setup_check
+  - id: xmos_aec_mode_initialized
+    type: bool
+    restore_value: true
     initial_value: 'false'
 
 select:
@@ -50,8 +55,6 @@ select:
       - "Custom"
     initial_option: "Cover on (Standard)"
     on_value:
-      # Also runs on the restore at boot, which sets the update entity's target
-      - script.execute: xmos_update_target_variant
       - if:
           condition:
             lambda: return !id(init_in_progress) && !id(xmos_mic_setup_quiet);
@@ -65,28 +68,10 @@ update:
     version: ${xmos_fw_version}
     release_url: https://github.com/remcom/Satellite1-XMOS/releases/tag/${xmos_fw_version}
     on_install:
-      - script.execute:
-          id: xmos_install_selected_firmware
-          fallback: 1
+      - script.execute: xmos_install_firmware
 
 script:
-  # Points the update entity at the firmware variant of the selected preset. Custom keeps the running one.
-  - id: xmos_update_target_variant
-    then:
-      - lambda: |-
-          const auto setup = id(xmos_mic_setup).active_index().value_or(0);
-          satellite1::XMOSFwVariant variant;
-          if (setup == 0) {
-            variant = satellite1::XMOS_FW_VARIANT_FIXED_DELAY;
-          } else if (setup == 1) {
-            variant = satellite1::XMOS_FW_VARIANT_AEC4;
-          } else {
-            variant = id(satellite1_id).get_xmos_fw_variant();
-          }
-          id(xmos_update).set_target_variant(variant);
-
-  # Loads the audio settings of the selected preset, then reflashes the XMOS if it runs another
-  # firmware variant (or release) than the preset needs. Custom changes nothing.
+  # Loads the audio settings of the selected preset. Custom changes nothing.
   - id: xmos_apply_mic_setup
     then:
       - lambda: |-
@@ -95,7 +80,7 @@ script:
             ESP_LOGI("xmos_firmware", "Custom microphone setup: firmware and audio settings stay as they are");
             return;
           }
-          static const uint8_t PRESETS[2][6] = {{${xmos_preset_cover_on}}, {${xmos_preset_cover_off}}};
+          static const uint8_t PRESETS[2][7] = {{${xmos_preset_cover_on}}, {${xmos_preset_cover_off}}};
           const uint8_t *values = PRESETS[setup];
           ESP_LOGI("xmos_firmware", "Loading the audio settings of '%s'",
                    id(xmos_mic_setup).current_option().c_str());
@@ -106,18 +91,14 @@ script:
           values[3] ? id(xmos_ic_fast_hold).turn_on() : id(xmos_ic_fast_hold).turn_off();
           values[4] ? id(xmos_hpf).turn_on() : id(xmos_hpf).turn_off();
           values[5] ? id(xmos_ch1_agc).turn_on() : id(xmos_ch1_agc).turn_off();
+          id(xmos_aec_mode).make_call().set_index(values[6]).perform();
           id(xmos_mic_setup_quiet) = false;
-      # Does nothing when the XMOS already runs the target firmware. Never for Custom, which keeps the
-      # installed firmware even when it is an older release or doesn't respond.
-      - if:
-          condition:
-            lambda: return id(xmos_mic_setup).active_index().value_or(2) <= 1;
-          then:
-            - update.perform:
-                id: xmos_update
 
   # Called when a preset audio setting changes, and from satellite1 on_xmos_connected.
   # - When a setting no longer matches the selected preset, Microphone Setup becomes Custom.
+  # - The first time the XMOS connects after Echo Cancellation was added, sets it to what the device
+  #   ran: the selected preset's, or with Custom (or before Microphone Setup) the running firmware
+  #   variant's. Runs before the boot-time update replaces an aec4 firmware.
   # - The first time the XMOS connects after Microphone Setup was added, picks the preset that matches
   #   the running firmware variant and the audio settings, else Custom, so updating changes nothing.
   - id: xmos_mic_setup_check
@@ -126,27 +107,40 @@ script:
           if (id(xmos_mic_setup_quiet)) {
             return;
           }
+          static const uint8_t PRESETS[2][7] = {{${xmos_preset_cover_on}}, {${xmos_preset_cover_off}}};
+          const bool connected = id(satellite1_id).get_state() == satellite1::SAT_XMOS_CONNECTED_STATE;
+          const bool runs_aec4 = id(satellite1_id).get_xmos_fw_variant() == satellite1::XMOS_FW_VARIANT_AEC4;
+          if (!id(xmos_aec_mode_initialized) && connected) {
+            id(xmos_aec_mode_initialized) = true;
+            const auto selected = id(xmos_mic_setup).active_index().value_or(2);
+            const uint8_t aec_mode = id(xmos_mic_setup_initialized) && selected <= 1
+                                         ? PRESETS[selected][6]
+                                         : static_cast<uint8_t>(runs_aec4 ? satellite1::AEC_MODE_RAW_MICS
+                                                                          : satellite1::AEC_MODE_FRONTEND_FIRST);
+            id(xmos_mic_setup_quiet) = true;
+            id(xmos_aec_mode).make_call().set_index(aec_mode).perform();
+            id(xmos_mic_setup_quiet) = false;
+            ESP_LOGI("xmos_firmware", "Echo Cancellation set to '%s'", id(xmos_aec_mode).current_option().c_str());
+          }
           const bool migrate = !id(xmos_mic_setup_initialized);
-          if (migrate ? id(satellite1_id).get_state() != satellite1::SAT_XMOS_CONNECTED_STATE
-                      : id(init_in_progress)) {
+          if (migrate ? !connected : id(init_in_progress)) {
             // Migrating needs the running variant. Otherwise these are the restores at boot.
             return;
           }
-          static const uint8_t PRESETS[2][6] = {{${xmos_preset_cover_on}}, {${xmos_preset_cover_off}}};
-          const uint8_t current[6] = {
+          const uint8_t current[7] = {
               static_cast<uint8_t>(id(xmos_mic_mode).active_index().value_or(255)),
               static_cast<uint8_t>(id(xmos_steer_policy).active_index().value_or(255)),
               static_cast<uint8_t>(id(xmos_ch1_tap).active_index().value_or(255)),
               static_cast<uint8_t>(id(xmos_ic_fast_hold).state),
               static_cast<uint8_t>(id(xmos_hpf).state),
               static_cast<uint8_t>(id(xmos_ch1_agc).state),
+              static_cast<uint8_t>(id(xmos_aec_mode).active_index().value_or(255)),
           };
           const auto setup = id(xmos_mic_setup).active_index().value_or(2);
           size_t want;
           if (migrate) {
             id(xmos_mic_setup_initialized) = true;
-            const size_t preset =
-                id(satellite1_id).get_xmos_fw_variant() == satellite1::XMOS_FW_VARIANT_AEC4 ? 1 : 0;
+            const size_t preset = runs_aec4 ? 1 : 0;
             want = memcmp(current, PRESETS[preset], sizeof(current)) == 0 ? preset : 2;
           } else {
             if (setup > 1 || memcmp(current, PRESETS[setup], sizeof(current)) == 0) {
@@ -162,13 +156,9 @@ script:
           id(xmos_mic_setup_quiet) = false;
           ESP_LOGI("xmos_firmware", "Microphone Setup is now '%s'", id(xmos_mic_setup).current_option().c_str());
 
-  # Installs the firmware variant the update entity targets, from this build's XMOS release.
-  #   fallback 1: if the download breaks off after erasing, the standard image is installed instead.
-  #   fallback 2: also if it fails before (the boot-time update, the old release must not stay).
-  - id: xmos_install_selected_firmware
+  # Installs the XMOS firmware embedded in this build.
+  - id: xmos_install_firmware
     mode: single
-    parameters:
-      fallback: int
     then:
       - if:
           condition:
@@ -178,15 +168,5 @@ script:
                 level: WARN
                 format: "XMOS is already being flashed"
           else:
-            - if:
-                condition:
-                  lambda: return id(xmos_update).get_target_variant() == satellite1::XMOS_FW_VARIANT_AEC4;
-                then:
-                  - logger.log: "Reflashing XMOS with the AEC4 (beamforming) firmware ${xmos_fw_version}"
-                  - lambda: id(xmos_remote_flash_fallback) = fallback;
-                  - memory_flasher.write_image:
-                      image_file: ${xmos_fw_release_url}/satellite1_xmos_aec4-${xmos_fw_version}.factory.bin
-                      md5_url: ${xmos_fw_release_url}/satellite1_xmos_aec4-${xmos_fw_version}.factory.md5
-                else:
-                  - logger.log: "Reflashing XMOS with the standard firmware ${xmos_fw_version}"
-                  - memory_flasher.write_embedded_image:
+            - logger.log: "Reflashing XMOS with firmware ${xmos_fw_version}"
+            - memory_flasher.write_embedded_image:
