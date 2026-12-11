@@ -92,6 +92,8 @@ enum DcAudioCmdId {
   GET_WAKE_TIMING = (11 | CONTROL_CMD_READ_BIT),
   // From the XMOS firmware with a level control on the wake word channel. Older firmware rejects it.
   SET_CH1_AGC = 12,
+  // From the XMOS firmware that runs fixed_delay and aec4 from one image. Older firmware rejects it.
+  SET_AEC_MODE = 13,
 };
 }  // namespace DC_AUDIO_CMD
 
@@ -146,6 +148,14 @@ enum XMOSRefMix : uint8_t {
   REF_MIX_LAST = REF_MIX_RIGHT,
 };
 
+/// The channels the XMOS echo canceller runs on. Switching resets it, so the echo comes through for a
+/// few seconds until it converges again.
+enum XMOSAecMode : uint8_t {
+  AEC_MODE_FRONTEND_FIRST = 0,  ///< the two mic front end channels (pair or beam), the former fixed_delay
+  AEC_MODE_RAW_MICS = 1,        ///< all four mics, before the beamformer, the former aec4 (XMOS default 0)
+  AEC_MODE_LAST = AEC_MODE_RAW_MICS,
+};
+
 /// Stats servicer commands (read only).
 namespace DC_STATS_CMD {
 enum DcStatsCmdId {
@@ -167,7 +177,7 @@ static const int16_t AUDIO_QUALITY_ERLE_UNKNOWN = INT16_MIN;
  * saturate; reads don't clear them.
  */
 struct AudioQuality {
-  uint8_t aec_channels;       ///< 0 (no AEC), 2 (fixed_delay) or 4 (aec4)
+  uint8_t aec_channels;       ///< 0 (no AEC), 2 or 4 (XMOSAecMode, or the aec4 variant up to XMOS v2.0.2)
   uint8_t output_channels;    ///< 2 with I2S output, else 0 (no clip counts)
   uint8_t flags;              ///< AUDIO_QUALITY_FLAG_*
   uint32_t sequence;          ///< completed pipeline frames, wraps; unchanged = the pipeline stalled
@@ -200,7 +210,8 @@ struct WakeTiming {
 enum XMOSFwVariant : uint8_t {
   XMOS_FW_VARIANT_FIXED_DELAY = 0,  ///< default: AEC on the selected mic pair
   XMOS_FW_VARIANT_BYPASS = 1,       ///< not released
-  XMOS_FW_VARIANT_AEC4 = 2,         ///< AEC on all four mics before the beamformer
+  XMOS_FW_VARIANT_AEC4 = 2,         ///< AEC on all four mics before the beamformer, up to XMOS v2.0.2. Later
+                                    ///< fixed_delay does this too, see XMOSAecMode
 };
 
 /// Short name of a firmware variant as used in the release assets, e.g. "aec4".
@@ -353,6 +364,9 @@ class Satellite1 : public Component,
 
   /// Tells the XMOS which speaker channel(s) the TAS2780 plays, for its echo reference. Not persisted.
   bool set_ref_mix(XMOSRefMix mix);
+
+  /// Selects the channels the XMOS echo canceller runs on. Not persisted by the XMOS.
+  bool set_aec_mode(XMOSAecMode mode);
 
   /**
    * @brief Reports a wake word, or the end of the conversation it started, to the XMOS.

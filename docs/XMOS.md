@@ -5,8 +5,8 @@ The Satellite1 HAT has an **XMOS XU316** chip that processes the four microphone
 This guide covers:
 
 - [What the XMOS does](#what-the-xmos-does)
-- [The two XMOS firmware variants: Standard and Beamforming (AEC4)](#the-two-xmos-firmware-variants)
-- [Microphone Setup: choosing the variant](#microphone-setup)
+- [Two echo cancellation modes: Standard and Beamforming (AEC4)](#two-echo-cancellation-modes)
+- [Microphone Setup: choosing the mode](#microphone-setup)
 - [Audio settings reference](#audio-settings-reference)
 - [Direction of arrival and the Direction Indicator](#direction-of-arrival-and-the-direction-indicator)
 - [Recommended setups](#recommended-setups)
@@ -51,30 +51,31 @@ The XMOS doesn't remember its settings. The ESP32 stores them and sends them eve
 
 ---
 
-## The two XMOS firmware variants
+## Two echo cancellation modes
 
-Every XMOS release comes in two variants. They share the same version number (e.g. `v2.0.2`), so the variant is shown separately, e.g. `v2.0.2 (fixed_delay)` or `v2.0.2 (aec4)`.
+The XMOS firmware runs its echo canceller in one of two modes, picked by **Microphone Setup** (or by hand with **Echo Cancellation**). Both are in the one XMOS image embedded in the ESP firmware, so switching is instant and never reflashes the XMOS. Up to XMOS v2.0.2 they were two firmware variants, `fixed_delay` and `aec4`.
 
-| | **Standard (fixed delay)** | **Beamforming (AEC4)** |
+| | **Standard** | **Beamforming (AEC4)** |
 |---|---|---|
 | **Microphone Setup** | Cover on (Standard) | Cover off (Beamforming, AEC4) |
-| **Internal name** | `fixed_delay` | `aec4` |
-| **Echo cancellation runs on** | The selected mic pair (2 channels) | **All four mics, before the beamformer** |
+| **Echo Cancellation** | Mic front end channels | All four mics |
+| **Echo cancellation runs on** | The selected mic pair or beam (2 channels) | **All four mics, before the beamformer** |
 | **When the beam turns or the mic pair changes** | The echo canceller has to re-adapt, so echo leaks through for a moment | Nothing changes for the echo canceller, it already covers every mic |
 | **Best Mic Mode** | East/West pair (works with the cover on) | **Beam** (needs the top cover removed for now) |
-| **Where the image comes from** | **Embedded in the ESP firmware.** Can always be (re)installed, also without internet | **Downloaded** from the [XMOS release](https://github.com/remcom/Satellite1-XMOS/releases) when installed. Needs internet |
 | **Echo reference** | **Mono**: what the speaker plays (see below) | **Mono**: what the speaker plays (see below) |
 | **Voice direction while music plays** | Paused | **Keeps working**: measured on the echo cancelled mics |
 | **Status** | Default. Same audio pipeline as earlier 2.0 betas | Tested on hardware. Recommended with the top cover removed |
 
+Switching resets the echo canceller, so for a few seconds afterwards echo from the speaker comes through until it has adapted again.
+
 ### Which one should I pick?
 
-- **Cover on (Standard)** if the top cover is on, or you have no reliable internet.
+- **Cover on (Standard)** if the top cover is on.
 - **Cover off (Beamforming, AEC4)** if you removed the top cover. It gives the best wake word detection, also **while music is playing**: the beam can follow you without the echo canceller starting over each time.
 
 ### Echo reference and stereo
 
-Both variants cancel against **one** (mono) reference: exactly what the single speaker plays. The ESP32 tells the XMOS what that is from `Speaker channel output`: *Mono (Left + Right)* (default), *Left Channel Only* or *Right Channel Only*, so stereo music is cancelled in every setting.
+Both modes cancel against **one** (mono) reference: exactly what the single speaker plays. The ESP32 tells the XMOS what that is from `Speaker channel output`: *Mono (Left + Right)* (default), *Left Channel Only* or *Right Channel Only*, so stereo music is cancelled in every setting.
 
 Standard firmware before this change modelled the left and right channels separately. With stereo music on the mono speaker that never settles on one solution, and in the XMOS simulator it removed ~10 dB less echo (see [voice-simulation.md](https://github.com/remcom/Satellite1-XMOS/blob/develop/docs/voice-simulation.md)).
 
@@ -85,22 +86,18 @@ Standard firmware before this change modelled the left and right channels separa
 
 ## Microphone Setup
 
-**Microphone Setup** (under **Configuration** on the device page) is the one setting to choose. Each option picks the firmware variant and its recommended audio settings:
+**Microphone Setup** (under **Configuration** on the device page) is the one setting to choose. Each option picks the echo cancellation mode and its recommended audio settings:
 
-| Option | Firmware | Mic Mode | Beam Steering | Wake Word Channel | Fast Speech Hold, High-Pass Filter, Wake Word Level Control |
+| Option | Echo Cancellation | Mic Mode | Beam Steering | Wake Word Channel | Fast Speech Hold, High-Pass Filter, Wake Word Level Control |
 |---|---|---|---|---|---|
-| **Cover on (Standard)** *(default)* | Standard | East/West pair | Wake word only | Noise suppressed | On |
-| **Cover off (Beamforming, AEC4)** | AEC4 | Beam | Wake word only | Noise suppressed | On |
-| **Custom** | Stays as installed | Stay as they are | | | |
+| **Cover on (Standard)** *(default)* | Mic front end channels | East/West pair | Wake word only | Noise suppressed | On |
+| **Cover off (Beamforming, AEC4)** | All four mics | Beam | Wake word only | Noise suppressed | On |
+| **Custom** | Stay as they are | | | | |
 
-> [!WARNING]
-> **Switching between Cover on and Cover off reflashes the XMOS chip right away.** It takes about a minute. The LED ring shows the progress and voice and audio don't work until it's done. **Don't unplug the device while it runs.**
-
-- Picking a preset loads its audio settings. If the preset needs the other firmware variant, the XMOS is reflashed straight away; **XMOS Firmware Update** shows the progress, and the reason if it fails. Press **Install** there to retry.
-- Cover off downloads the AEC4 image, so it needs internet. Going back to Cover on never does, that image is inside the ESP firmware.
-- **Changing one of the preset's audio settings by hand** (they're hidden by default, see below) switches Microphone Setup to **Custom**. Custom keeps the installed firmware and your settings. Pick a preset again to go back to its recommended settings.
+- Picking a preset loads its audio settings straight away. The XMOS isn't reflashed and needs no internet.
+- **Changing one of the preset's audio settings by hand** (they're hidden by default, see below) switches Microphone Setup to **Custom**. Custom keeps your settings. Pick a preset again to go back to its recommended settings.
 - **Mic Gain** and **Direction Indicator** aren't part of the presets: they stay as you set them.
-- **Updating from an older release** keeps what you had: Microphone Setup shows the preset that matches your installed variant and settings, or Custom if you changed any of them.
+- **Updating from an older release** keeps what you had: Microphone Setup and Echo Cancellation match your installed variant and settings, or Microphone Setup shows Custom if you changed any of them.
 
 ---
 
@@ -111,6 +108,7 @@ All settings are on the device page in Home Assistant under **Configuration**. M
 | Setting | Type | Cover on | Cover off | Set by the preset | Hidden by default | Needs top cover removed |
 |---------|------|----------|-----------|:-----------------:|:-----------------:|:-----------------------:|
 | [Mic Mode](#mic-mode) | select | East/West pair | **Beam** | ✅ | ✅ | Depends on the mode |
+| [Echo Cancellation](#echo-cancellation) | select | Mic front end channels | **All four mics** | ✅ | ✅ | No |
 | [Beam Steering](#beam-steering) | select | Wake word only | Wake word only | ✅ | ✅ | Yes (except *Fixed*) |
 | [Wake Word Channel](#wake-word-channel) | select | Noise suppressed | Noise suppressed | ✅ | ✅ | No |
 | [Fast Speech Hold](#fast-speech-hold) | switch | On | On | ✅ | ✅ | No |
@@ -132,7 +130,18 @@ Which of the four microphones feed the voice pipeline.
 | **North/South pair** | Uses the north and south mics | When the east or west mic faces a wall or a noise source | No |
 | **Average** | Averages the mics in pairs, (N+E) and (S+W) | Picks up from all sides a bit more evenly, still without using the direction | No |
 | **Follow talker** | Picks the mic facing you and the one opposite | Uses the best-placed pair for wherever you stand | **Yes** |
-| **Beam** | Uses all four mics: one beam points at you, a second beam hears the rest of the room and serves as the noise reference for the interference canceller | The most noise rejection, from any direction. Used by **Cover off (AEC4)**. On Standard, the echo canceller re-adapts each time the beam turns | **Yes** |
+| **Beam** | Uses all four mics: one beam points at you, a second beam hears the rest of the room and serves as the noise reference for the interference canceller | The most noise rejection, from any direction. Used by **Cover off (AEC4)**. With Echo Cancellation on the mic front end channels, the echo canceller re-adapts each time the beam turns | **Yes** |
+
+### Echo Cancellation
+
+Which mics the echo canceller runs on, see [Two echo cancellation modes](#two-echo-cancellation-modes).
+
+| Option | What it does |
+|--------|--------------|
+| **Mic front end channels** | Cancels the echo on the two channels Mic Mode picked (a pair, the average or the beams). Standard |
+| **All four mics** | Cancels the echo on all four mics, before Mic Mode combines them. Steering the beam or switching pairs doesn't disturb it, and voice direction keeps working while music plays. Used by **Cover off (AEC4)** |
+
+Switching resets the echo canceller, so the echo comes through for a few seconds. Needs XMOS firmware after v2.0.2; older firmware ignores it.
 
 ### Beam Steering
 
@@ -206,21 +215,15 @@ The XMOS estimates where speech comes from, using frequencies up to 3000 Hz (hig
 
 ### Automatic updates
 
-Each ESP firmware release is built for one XMOS release (currently `v2.0.2`). On the first boot after an ESP update that brings a new XMOS release, the device updates the XMOS by itself, **in the variant of your Microphone Setup**:
+Each ESP firmware release is built for one XMOS release (currently `v2.0.2`). On the first boot after an ESP update that brings a new XMOS release, the device updates the XMOS by itself from the image embedded in the ESP firmware. It needs no internet, and your Microphone Setup and Echo Cancellation stay as they were.
 
-- **Cover on (Standard)**: installed from the image embedded in the ESP firmware.
-- **Cover off (AEC4)**: the device waits up to 60 s for WiFi and downloads the image. If WiFi doesn't come up or the download fails, it installs **Standard** instead so the device keeps working. **XMOS Firmware Update** then shows an update again, with the reason in its release notes. Press **Install** to retry.
-
-With **Custom** it keeps the variant that is installed.
-
-If the XMOS doesn't respond at all at boot (e.g. erased), the embedded Standard image is installed automatically.
+If the XMOS doesn't respond at all at boot (e.g. erased), the embedded image is installed automatically.
 
 ### When an install fails
 
-- **XMOS Firmware Update** shows why in its release summary, e.g. *the firmware image couldn't be downloaded*. The message stays until the next install, or until the XMOS runs the firmware of the selected Microphone Setup.
-- **If the AEC4 download fails before anything was erased**, the XMOS keeps the firmware it had.
-- **If the download breaks off after the XMOS flash was erased**, the embedded Standard image is installed automatically. The XMOS is never left without firmware.
+- **XMOS Firmware Update** shows why in its release summary. The message stays until the next install.
 - The LED ring progress is blue while flashing, turns green on success and red when flashing fails.
+- If the XMOS was left without firmware, the embedded image is installed on the next boot.
 
 ### Things to know
 
@@ -230,6 +233,7 @@ If the XMOS doesn't respond at all at boot (e.g. erased), the embedded Standard 
 
 ### Going back to older ESP firmware
 
+- **Releases with XMOS v2.0.2** have the two modes as separate firmware variants. Going back flashes the Standard variant on the first boot; with Cover off selected, **XMOS Firmware Update** then offers the AEC4 variant (downloaded). **Echo Cancellation** shows as unavailable and can be removed.
 - **v2.0.2 or older** has **XMOS Firmware Variant** and **Reset XMOS Audio Settings** instead of Microphone Setup. The variant select comes back with the value it had before you updated: if that's not the variant that runs, **XMOS Firmware Update** offers to switch, and pressing Install there does. Your audio settings move with the running variant.
 - **v2.0.0-beta6 or older** flashes the XMOS back to its own release (Standard) on the first boot, also if you had AEC4. The variant entities show as unavailable and can be removed. If you were on AEC4, check **Mic Mode** afterwards.
 - **v2.0.0-beta1** doesn't know **Beam**: set Mic Mode to another option first.
@@ -243,10 +247,10 @@ All hidden by default, under **Diagnostic** on the device page.
 
 | Entity | What it does |
 |--------|--------------|
-| **XMOS Firmware** (text sensor, visible) | The running XMOS release and variant, e.g. `v2.0.2 (aec4)`, or a status if the XMOS isn't reachable |
+| **XMOS Firmware** (text sensor, visible) | The running XMOS release and variant, e.g. `v2.0.2 (fixed_delay)`, or a status if the XMOS isn't reachable |
 | **XMOS Hardware Reset** | Resets the XMOS. The settings are sent again once it's back |
-| **XMOS Flash v2.0.2** | Downloads and flashes the **Standard** image of this release. Mainly for testing; prefer the update entity |
-| **XMOS Flash Embedded FW** | Flashes the Standard image embedded in the ESP firmware |
+| **XMOS Flash v2.0.2** | Downloads and flashes the image of this release. Mainly for testing; prefer the update entity |
+| **XMOS Flash Embedded FW** | Flashes the image embedded in the ESP firmware |
 | **XMOS Erase Chip** | Erases the XMOS flash. The XMOS stops working until something is flashed again (the next boot does that automatically) |
 | **XMOS Echo Reduction** | How much of the speaker's sound the echo canceller removes (ERLE), in dB, averaged over its mics. Meaningful **while something plays**; when you talk or the room is quiet it drops, that's expected. Higher is better: roughly 20 dB and up is good |
 | **XMOS Echo Reduction Worst Mic** | The same for the mic that removes the least echo |
@@ -272,15 +276,13 @@ The XMOS finds the wake word's direction from the DOA results of a short window 
 The first number is the delay: the time from the end of the wake word to the report. Note the median and the highest of your ~20 values; reverb makes it read a few frames short, and values near 0 mean the engine fired before the word ended (or a sound was heard after it). "The window skips" should be about the highest usual value. If it's well off, report the numbers in an issue.
 
 > [!TIP]
-> The debug buttons always install **Standard**, whatever **Microphone Setup** says. **XMOS Firmware Update** will then show an update if Cover off is selected.
-
 ---
 
 ## Troubleshooting
 
 | Problem | What to try |
 |---------|-------------|
-| **Install only flashes red LEDs** | The AEC4 download failed. Check the device has internet and can reach GitHub, then look at the **XMOS Firmware Update** release summary and the device log |
+| **Install only flashes red LEDs** | Flashing failed. Look at the **XMOS Firmware Update** release summary and the device log, and try **Install** again |
 | **Beam points the wrong way / indicator jumps around** | Remove the top cover, or use East/West pair, North/South pair or Average |
 | **Wake word missed from a distance** | Raise **Mic Gain** (e.g. 24–26 dB). Try **Wake Word Channel** = *Before noise suppression*. Check **Wake word sensitivity** |
 | **Wake word missed while music plays** | Lower the volume to check it's echo. Try **Microphone Setup = Cover off** with the cover removed. Keep `Speaker channel output` on *Mono* |
@@ -288,7 +290,7 @@ The first number is the delay: the time from the end of the wake word to the rep
 | **Microphone Setup shows Custom** | One of the preset's audio settings was changed. Pick a preset again to load its recommended settings |
 | **XMOS Firmware shows no version** | Press **XMOS Hardware Reset**. If it stays empty, reboot; the embedded image is reinstalled if the XMOS doesn't answer at boot |
 
-When reporting an issue, include the **XMOS Firmware** value, your **Microphone Setup** (and **Mic Mode** / **Beam Steering** if Custom), whether the top cover is on, and a device log.
+When reporting an issue, include the **XMOS Firmware** value, your **Microphone Setup** (and **Echo Cancellation** / **Mic Mode** / **Beam Steering** if Custom), whether the top cover is on, and a device log.
 
 ---
 
@@ -299,25 +301,22 @@ The XMOS features live in two packages, both included from [config/satellite1.ba
 - [config/common/xmos_audio.yaml](../config/common/xmos_audio.yaml) — the audio settings, DoA sensor, Direction Indicator and wake word steering
 - [config/common/xmos_firmware.yaml](../config/common/xmos_firmware.yaml) — Microphone Setup (presets), the update entity and the install scripts
 
-The boot-time XMOS update is in `on_xmos_connected` in [config/satellite1.common.yaml](../config/satellite1.common.yaml). If you copied that block, take over the current version, or the XMOS falls back to Standard on every XMOS update.
+The boot-time XMOS update is in `on_xmos_connected` in [config/common/startup_hooks.yaml](../config/common/startup_hooks.yaml). If you copied that block, take over the current version: it sets Echo Cancellation from the running variant before it replaces an XMOS v2.0.2 `aec4` firmware.
 
 ### Substitutions
 
 | Substitution | Default | Where | What it does |
 |--------------|---------|-------|--------------|
 | `xmos_fw_version` | `"v2.0.2"` | `satellite1.base.yaml` | XMOS release this build installs |
-| `xmos_fw_release_url` | `https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}` | `satellite1.base.yaml` | Where images are downloaded from |
-| `xmos_preset_cover_on` | `"0, 1, 0, 1, 1, 1"` | `xmos_firmware.yaml` | Audio settings of Cover on (Standard) |
-| `xmos_preset_cover_off` | `"4, 1, 0, 1, 1, 1"` | `xmos_firmware.yaml` | Audio settings of Cover off (AEC4) |
+| `xmos_fw_release_url` | `https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}` | `satellite1.base.yaml` | Where the image is downloaded from at build time |
+| `xmos_preset_cover_on` | `"0, 1, 0, 1, 1, 1, 0"` | `xmos_firmware.yaml` | Audio settings of Cover on (Standard) |
+| `xmos_preset_cover_off` | `"4, 1, 0, 1, 1, 1, 1"` | `xmos_firmware.yaml` | Audio settings of Cover off (AEC4) |
 | `doa_led_offset` | `"0"` | `xmos_audio.yaml` | LED index facing the North mic |
 | `doa_led_clockwise` | `"true"` | `xmos_audio.yaml` | Whether azimuth increases clockwise over the LED indices |
 
-The preset tuples are, in order: Mic Mode index, Beam Steering index, Wake Word Channel index, Fast Speech Hold (1 = on), High-Pass Filter (1 = on), Wake Word Level Control (1 = on). Indices follow the option order of the selects.
+The preset tuples are, in order: Mic Mode index, Beam Steering index, Wake Word Channel index, Fast Speech Hold (1 = on), High-Pass Filter (1 = on), Wake Word Level Control (1 = on), Echo Cancellation index. Indices follow the option order of the selects.
 
-Image file names include the release tag, so the version and the image can't point at different releases:
-
-- Standard: `satellite1_xmos-${xmos_fw_version}.factory.bin` (+ `.md5`) — embedded at build time, so **the build needs internet**
-- AEC4: `satellite1_xmos_aec4-${xmos_fw_version}.factory.bin` (+ `.md5`) — downloaded at install time
+The image file name includes the release tag, so the version and the image can't point at different releases: `satellite1_xmos-${xmos_fw_version}.factory.bin` (+ `.md5`), embedded at build time, so **the build needs internet**.
 
 ### Calibrating the Direction Indicator
 
@@ -336,6 +335,7 @@ substitutions:
 | `xmos_mic_setup` | Microphone Setup (select, index 0 = Cover on, 1 = Cover off, 2 = Custom) |
 | `xmos_update` | XMOS Firmware Update (`update: platform: satellite1`) |
 | `xmos_mic_mode` | Mic Mode |
+| `xmos_aec_mode` | Echo Cancellation |
 | `xmos_steer_policy` | Beam Steering |
 | `xmos_ch1_tap` | Wake Word Channel |
 | `xmos_ic_fast_hold` | Fast Speech Hold |
@@ -351,10 +351,9 @@ substitutions:
 
 | Script | What it does |
 |--------|--------------|
-| `xmos_install_selected_firmware` (`fallback: int`) | Installs the variant the update entity targets. `fallback: 1` installs the embedded image if a download fails after erasing; `fallback: 2` also if it fails before |
-| `xmos_apply_mic_setup` | Loads the selected preset's audio settings and reflashes the XMOS if it needs another variant |
-| `xmos_update_target_variant` | Points the update entity at the selected preset's variant (Custom: the running one) |
-| `xmos_mic_setup_check` | Switches Microphone Setup to Custom when a preset setting changed; on the first XMOS connect, matches it to what the device ran before |
+| `xmos_install_firmware` | Installs the XMOS image embedded in this build |
+| `xmos_apply_mic_setup` | Loads the selected preset's audio settings |
+| `xmos_mic_setup_check` | Switches Microphone Setup to Custom when a preset setting changed; on the first XMOS connect, matches it and Echo Cancellation to what the device ran before |
 | `apply_xmos_mic_settings` | Sends all settings to the XMOS (after every (re)connect) |
 | `report_wake_word` | Tells the XMOS a wake word was heard so it steers, then updates the indicator |
 | `update_doa_led` | Points the indicator LED at the beam or talker |
@@ -373,9 +372,10 @@ id(satellite1_id).set_hpf(bool);
 id(satellite1_id).set_ch1_agc(bool);                              // Wake Word Level Control
 id(satellite1_id).notify_wake_word(bool detected);
 id(satellite1_id).set_ref_mix(satellite1::REF_MIX_DOWNMIX);   // DOWNMIX, LEFT, RIGHT: match the TAS2780
+id(satellite1_id).set_aec_mode(satellite1::AEC_MODE_RAW_MICS); // FRONTEND_FIRST, RAW_MICS: Echo Cancellation
 id(satellite1_id).read_beam_azimuth(uint16_t &azimuth);        // XMOS_NO_BEAM outside Beam mode
 id(satellite1_id).log_wake_timing();                            // logs how long the last wake word took to reach the XMOS
-id(satellite1_id).get_xmos_fw_variant();                       // XMOS_FW_VARIANT_FIXED_DELAY or XMOS_FW_VARIANT_AEC4
+id(satellite1_id).get_xmos_fw_variant();                       // XMOS_FW_VARIANT_FIXED_DELAY (or AEC4 up to XMOS v2.0.2)
 id(sat1_doa).read_direction(); id(sat1_doa).get_azimuth(); id(sat1_doa).is_valid();
 ```
 
@@ -383,4 +383,4 @@ All setters return `false` when the XMOS isn't connected or the firmware doesn't
 
 ### Compatibility
 
-The audio settings need 2.0 XMOS firmware with the audio servicer (device-control resource 230). **Beam** needs v2.0.0-alpha.5 or newer. Beam Steering, the wake word channel, Fast Speech Hold and the high-pass filter need v2.0.0-alpha.6 or newer. The echo reference mix (`set_ref_mix`) needs v2.0.1 or newer. The wake word timing (`log_wake_timing`, `read_wake_timing`) and Wake Word Level Control (`set_ch1_agc`) need v2.0.2 or newer. Older firmware ignores them, and the DoA sensor logs a single warning. Firmware older than v2.0.0-beta.2 can't report its variant and is shown as `fixed_delay`.
+The audio settings need 2.0 XMOS firmware with the audio servicer (device-control resource 230). **Beam** needs v2.0.0-alpha.5 or newer. Beam Steering, the wake word channel, Fast Speech Hold and the high-pass filter need v2.0.0-alpha.6 or newer. The echo reference mix (`set_ref_mix`) needs v2.0.1 or newer. The wake word timing (`log_wake_timing`, `read_wake_timing`) and Wake Word Level Control (`set_ch1_agc`) need v2.0.2 or newer. Echo Cancellation (`set_aec_mode`) needs the release after v2.0.2. Older firmware ignores them, and the DoA sensor logs a single warning. Firmware older than v2.0.0-beta.2 can't report its variant and is shown as `fixed_delay`.

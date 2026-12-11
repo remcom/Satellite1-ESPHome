@@ -402,6 +402,15 @@ bool Satellite1::set_ref_mix(XMOSRefMix mix) {
   return this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::SET_REF_MIX, &payload, 1);
 }
 
+bool Satellite1::set_aec_mode(XMOSAecMode mode) {
+  if (mode > AEC_MODE_LAST) {
+    ESP_LOGE(TAG, "Unknown echo canceller mode %u", mode);
+    return false;
+  }
+  uint8_t payload = mode;
+  return this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::SET_AEC_MODE, &payload, 1);
+}
+
 bool Satellite1::notify_wake_word(bool detected) {
   uint8_t payload = detected;
   return this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::SET_WAKE_EVENT, &payload, 1);

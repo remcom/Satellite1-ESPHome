@@ -76,28 +76,28 @@ The XMOS chip on the HAT processes all four microphones: high-pass filter, echo 
 
 | Feature | Entity |
 |---------|--------|
-| One choice for the firmware variant and its audio settings | **Microphone Setup** — Cover on (Standard), Cover off (Beamforming, AEC4), Custom |
+| One choice for the echo cancellation mode and its audio settings | **Microphone Setup** — Cover on (Standard), Cover off (Beamforming, AEC4), Custom |
 | Choose the mics or a beam | **Mic Mode** — East/West pair, North/South pair, Average, Follow talker, Beam |
 | Turn the beam towards a wake word, and hold it there | **Beam Steering** — Wake word only, Follow speech, Fixed |
 | Mic level | **Mic Gain** (0–30 dB) |
 | LED pointing at where it listens | **Direction Indicator** |
 | Voice direction for automations | **Voice Direction**, **Voice Direction Confidence** |
-| Fine tuning | **Wake Word Channel**, **Fast Speech Hold**, **Mic High-Pass Filter**, **Wake Word Level Control** |
+| Fine tuning | **Echo Cancellation**, **Wake Word Channel**, **Fast Speech Hold**, **Mic High-Pass Filter**, **Wake Word Level Control** |
 | XMOS firmware install and progress | **XMOS Firmware Update** |
 
-**Two XMOS firmware variants:**
+**Two echo cancellation modes, one XMOS firmware:**
 
-| Variant | Summary |
+| Mode | Summary |
 |---------|---------|
-| **Standard (fixed delay)** | The default. Echo cancellation on the selected mic pair. Embedded in the ESP firmware, so it can always be reinstalled offline |
-| **Beamforming (AEC4)** | Echo cancellation on all four mics before the beamformer, so steering the beam doesn't make echo cancellation start over. Downloaded when installed. Recommended with the top cover removed |
+| **Standard** | The default. Echo cancellation on the selected mic pair |
+| **Beamforming (AEC4)** | Echo cancellation on all four mics before the beamformer, so steering the beam doesn't make echo cancellation start over. Recommended with the top cover removed |
 
-Pick **Microphone Setup** *Cover on* or *Cover off*: it loads the recommended audio settings and reflashes the XMOS to the matching variant right away. Mic Mode, Beam Steering and the fine tuning settings are hidden by default; changing one makes Microphone Setup *Custom*.
+The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Microphone Setup** *Cover on* or *Cover off*: it loads the recommended audio settings and switches the mode right away, without reflashing. Mic Mode, Beam Steering and the fine tuning settings are hidden by default; changing one makes Microphone Setup *Custom*.
 
 > [!IMPORTANT]
 > Beam, Follow talker, Beam Steering and the Direction Indicator need the **top cover removed** for now; with the cover on, use a fixed mic pair or Average.
 
-📖 **Full guide: [docs/XMOS.md](docs/XMOS.md)** — how each setting works, how to switch variants, recommended setups, recovery and troubleshooting.
+📖 **Full guide: [docs/XMOS.md](docs/XMOS.md)** — how each setting works, the two echo cancellation modes, recommended setups, recovery and troubleshooting.
 
 ### 💡 LED ring
 
@@ -163,8 +163,8 @@ Latest releases, as of November 2026: this fork **v2.0.3**, FutureProofHomes [**
 | Music bit depth | 24-bit (32-bit mixer) | 16-bit | 16-bit |
 | Mic settings in Home Assistant | Microphone Setup, Mic Mode, Beam Steering, Mic Gain, Wake Word Channel and more | — | — |
 | Direction of arrival | Voice Direction sensors, Direction Indicator on the LED ring | — | — |
-| XMOS firmware variants | Standard or Beamforming (AEC4), picked with Microphone Setup | Standard only | Standard only |
-| XMOS update | Automatic at boot, plus an update entity with progress, failure reasons and fallback to the embedded image | Automatic at boot, plus flash buttons | Automatic at boot, plus flash buttons |
+| Echo cancellation modes | Standard or Beamforming (AEC4), picked with Microphone Setup | Standard only | Standard only |
+| XMOS update | Automatic at boot, plus an update entity with progress and failure reasons | Automatic at boot, plus flash buttons | Automatic at boot, plus flash buttons |
 | Speaker and line-out | One at a time, switches on jack detection | One at a time | Both at once, volume kept per output |
 | Radar | Separate LD2410 and LD2450 builds | Separate LD2410 and LD2450 builds | One build that detects the radar |
 | Wake words | Okay Nabu, Hey Jarvis, Hey Mycroft, Stop | Okay Nabu, Hey Jarvis, Stop | Okay Nabu, Hey Jarvis, Stop |
@@ -177,7 +177,7 @@ Latest releases, as of November 2026: this fork **v2.0.3**, FutureProofHomes [**
 | --- | --- | --- | --- |
 | Microphones | All four | Two | All four, AEC residuals averaged |
 | Voice library | lib_voice 2.0.0 | fwk_voice | fwk_voice 0.9.0 |
-| Variants | `fixed_delay` and `aec4` (echo cancellation on all four mics before the beamformer) | `fixed_delay` | `fixed_delay` |
+| Variants | One image: echo cancellation on the front end channels, or on all four mics before the beamformer (the former `aec4`) | `fixed_delay` | `fixed_delay` |
 | Direction of arrival | GCC-PHAT on both mic pairs, with steady noise (TV, fan) removed | — | — |
 | Beamforming | Beam at the talker plus a blocking beam, steered to the wake word | — | — |
 | Echo reference | Mono, matched to the speaker channel the TAS2780 plays (L+R, left or right) | Stereo | Mono, always L+R |
@@ -305,11 +305,11 @@ No. It's an independent, community-maintained fork of their open-source firmware
 **Can I switch back to the official firmware later?**
 Yes. Both target the same hardware; reflash over USB or OTA at any time. The XMOS is reflashed by whichever firmware you install.
 
-**Which XMOS variant should I use?**
+**Which Microphone Setup should I use?**
 Set **Microphone Setup** to match your device: *Cover on (Standard)*, or *Cover off (Beamforming, AEC4)* once you've removed the top cover. See [docs/XMOS.md](docs/XMOS.md).
 
 **Does it work without internet?**
-Voice control works fully locally with a local Home Assistant pipeline. Installing the AEC4 XMOS variant and OTA updates need internet; the Standard XMOS variant is always available offline.
+Voice control works fully locally with a local Home Assistant pipeline. OTA updates need internet; the XMOS firmware is embedded in the ESP firmware, so both Microphone Setup presets work offline.
 
 ---
 

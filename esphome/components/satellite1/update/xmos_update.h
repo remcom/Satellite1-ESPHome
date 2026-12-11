@@ -16,11 +16,11 @@ namespace esphome::satellite1 {
  * @brief Update entity for the XMOS firmware.
  *
  * Shows the running XMOS release and variant as installed version, and the release of this build in the
- * selected variant as latest version, e.g. "v2.0.0-beta.2 (aec4)". While the XMOS is flashed it reports
- * the progress, and after a failed flash the reason as release summary.
+ * target variant (fixed_delay unless set otherwise) as latest version, e.g. "v2.0.0-beta.2 (aec4)".
+ * While the XMOS is flashed it reports the progress, and after a failed flash the reason as release
+ * summary.
  *
- * Installing only calls the on_install automation: it picks the image for the selected variant (embedded
- * or downloaded) and handles the fallback to the embedded image.
+ * Installing only calls the on_install automation, which writes the image.
  */
 class XMOSUpdate final : public update::UpdateEntity, public Component, public Parented<Satellite1> {
  public:
@@ -34,7 +34,8 @@ class XMOSUpdate final : public update::UpdateEntity, public Component, public P
   void set_target_version(const char *version) { this->target_version_ = version; }
   void set_release_url(const char *url) { this->update_info_.release_url = url; }
 
-  /// The variant installing should end up with, i.e. the user's selection.
+  /// The variant installing should end up with. Since XMOS releases after v2.0.2 have one image for
+  /// both echo canceller modes, always fixed_delay.
   void set_target_variant(XMOSFwVariant variant);
   XMOSFwVariant get_target_variant() const { return this->target_variant_; }
 
