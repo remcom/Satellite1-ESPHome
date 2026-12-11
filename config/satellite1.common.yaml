@@ -9,6 +9,9 @@ substitutions:
   # Release manifest this build updates from. Variants override it with their own (e.g. satellite1.secure)
   # instead of extending the beta switch: !extend appends automations, so both URLs would race.
   ota_manifest: satellite1
+  # Where the release channels live: <base>/latest/ and <base>/beta/. Point it at your fork's releases to
+  # update from there.
+  update_base_url: https://github.com/remcom/Satellite1-ESPHome/releases/download
 
 packages:
   # Must stay the first package, see common/startup_hooks.yaml
@@ -48,17 +51,18 @@ logger:
   level: DEBUG
   logs:
     ltr_als_ps: WARN
-    # Raise to DEBUG (and set level: debug above) when tracing the audio pipeline
-    sendspin: DEBUG
-    sendspin_media_source: DEBUG
-    speaker_source_media_player: DEBUG
-    i2s_audio.speaker: DEBUG
-    i2s_audio.speaker.std: DEBUG
-    tas2780: DEBUG
-    pcm5122: DEBUG
-    router.speaker: DEBUG
-    mixer_speaker: DEBUG
-    audio_dac: DEBUG
+    # The audio pipeline logs every stream start, stop and format change at DEBUG. Raise these to DEBUG
+    # when tracing it
+    sendspin: INFO
+    sendspin_media_source: INFO
+    speaker_source_media_player: INFO
+    i2s_audio.speaker: INFO
+    i2s_audio.speaker.std: INFO
+    tas2780: INFO
+    pcm5122: INFO
+    router.speaker: INFO
+    mixer_speaker: INFO
+    audio_dac: INFO
 
 ota:
   - platform: http_request
@@ -68,7 +72,7 @@ update:
   - platform: http_request
     name: None
     id: update_http_request
-    source: https://github.com/remcom/Satellite1-ESPHome/releases/download/latest/${ota_manifest}-manifest.json
+    source: ${update_base_url}/latest/${ota_manifest}-manifest.json
 
 interval:
   # A failed update check (manifest not reachable, no free socket) publishes nothing: Home Assistant keeps
@@ -95,9 +99,9 @@ switch:
     initial_state: OFF
     on_turn_on:
       - logger.log: "OTA updates set to use Beta firmware"
-      - lambda: id(update_http_request).set_source_url("https://github.com/remcom/Satellite1-ESPHome/releases/download/beta/${ota_manifest}-manifest.json");
+      - lambda: id(update_http_request).set_source_url("${update_base_url}/beta/${ota_manifest}-manifest.json");
       - component.update: update_http_request
     on_turn_off:
       - logger.log: "OTA updates set to use Production firmware"
-      - lambda: id(update_http_request).set_source_url("https://github.com/remcom/Satellite1-ESPHome/releases/download/latest/${ota_manifest}-manifest.json");
+      - lambda: id(update_http_request).set_source_url("${update_base_url}/latest/${ota_manifest}-manifest.json");
       - component.update: update_http_request
