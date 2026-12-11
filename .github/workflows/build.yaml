@@ -239,23 +239,6 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: Generate landing manifest
-        run: |
-          REPO="${GITHUB_REPOSITORY}"
-          CHANNEL="${{ env.CHANNEL }}"
-
-          cat <<EOF > dist/channel/landing-manifest.json
-          {
-            "version": "${GITHUB_REF_NAME}",
-            "devices": {
-              "satellite1": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1-manifest.json" },
-              "satellite1.ld2450": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1.ld2450-manifest.json" },
-              "satellite1.ld2410": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1.ld2410-manifest.json" },
-              "satellite1.secure": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1.secure-manifest.json" }
-            }
-          }
-          EOF
-
       - name: Upload versioned artifacts to release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
@@ -274,6 +257,7 @@ jobs:
           # A first-ever beta/latest release doesn't exist yet, and a matchless
           # grep exits 1 -- neither is an error here.
           EXISTING=$(gh release view "${{ env.CHANNEL }}" --json assets -q '.assets[].name' 2>/dev/null || true)
+          # landing-manifest.json is no longer published; this removes the last one.
           STALE=$(grep -E '^(satellite1|landing-manifest\.json$)' <<< "$EXISTING" || true)
           for asset in $STALE; do
             echo "Deleting old asset: $asset"
@@ -289,39 +273,3 @@ jobs:
           files: dist/channel/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  update_site_manifest:
-    needs: publish
-    if: github.event.release.prerelease == false
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-
-      - name: Download latest firmware bins
-        run: |
-          gh release download latest --repo "${{ github.repository }}" \
-            --pattern "satellite1.bin" \
-            --pattern "satellite1.ld2410.bin" \
-            --pattern "satellite1.ld2450.bin" \
-            --pattern "satellite1.secure.bin" \
-            --dir site/manifests \
-            --clobber
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Commit updated bins
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add site/manifests/*.bin
-          if git diff --cached --quiet; then
-            echo "No changes to site manifest bins"
-          else
-            git commit -m "chore: update site manifest firmware bins for ${GITHUB_REF_NAME}"
-            git push origin HEAD:${{ github.event.repository.default_branch }}
-          fi
