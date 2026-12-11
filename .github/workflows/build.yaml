@@ -3,16 +3,6 @@ name: Build ESPHome firmware
 on:
   release:
     types: [published]
-  # Saves the compiler cache for release builds, see `Restore ESPHome build
-  # cache` below. The bot's site-manifest commit uses GITHUB_TOKEN, which
-  # doesn't trigger workflows.
-  push:
-    branches: [main]
-    paths:
-      - config/**
-      - esphome/**
-      - requirements.txt
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,11 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      is_release: ${{ steps.vars.outputs.is_release }}
       version: ${{ steps.vars.outputs.version }}
       safe_version: ${{ steps.vars.outputs.safe_version }}
       channel: ${{ steps.vars.outputs.channel }}
-      devices: ${{ steps.vars.outputs.devices }}
       esphome_version: ${{ steps.esphome.outputs.version }}
       summary: ${{ steps.summary.outputs.text }}
 
@@ -44,30 +32,17 @@ jobs:
           sparse-checkout: requirements.txt
           sparse-checkout-cone-mode: false
 
-      # A release builds every variant. A push to main only saves the build
-      # cache, and the default variant's cache serves the others too.
-      - name: Set version, channel and variants
+      - name: Set version and channel
         id: vars
         env:
-          EVENT: ${{ github.event_name }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           set -euo pipefail
-          if [ "${EVENT}" = "release" ]; then
-            version="${GITHUB_REF_NAME}"
-            devices='["satellite1","satellite1.ld2450","satellite1.ld2410","satellite1.secure"]'
-            echo "is_release=true" >> "$GITHUB_OUTPUT"
-          else
-            version="dev"
-            devices='["satellite1"]'
-            echo "is_release=false" >> "$GITHUB_OUTPUT"
-          fi
           if [ "${PRERELEASE}" = "true" ]; then channel=beta; else channel=latest; fi
           {
-            echo "version=${version}"
-            echo "safe_version=${version//-/_}"
+            echo "version=${GITHUB_REF_NAME}"
+            echo "safe_version=${GITHUB_REF_NAME//-/_}"
             echo "channel=${channel}"
-            echo "devices=${devices}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Get ESPHome version from requirements.txt
@@ -90,7 +65,6 @@ jobs:
       # The full notes stay reachable through release-url.
       - name: Extract release summary
         id: summary
-        if: github.event_name == 'release'
         env:
           BODY: ${{ github.event.release.body }}
         run: |
@@ -124,12 +98,14 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      # Deleting the superseded build cache after saving a new one
-      actions: write
 
     strategy:
       matrix:
-        device: ${{ fromJSON(needs.prepare.outputs.devices) }}
+        device:
+          - satellite1
+          - satellite1.ld2450
+          - satellite1.ld2410
+          - satellite1.secure
 
     env:
       SAFE_VERSION: ${{ needs.prepare.outputs.safe_version }}
@@ -137,22 +113,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The build container mounts $HOME, so ESP-IDF, its tools and its ccache
-      # (~/.cache/esphome/idf/ccache) persist on the runner. Without a cache
-      # every release compiles all ~1850 objects from scratch (~4.5 of its ~6
-      # minutes); ccache strips the build path, so one variant's cache serves
-      # all four. A release runs on its tag ref and can only restore caches
-      # from the default branch, so the cache is saved by a push to main, and
-      # releases only read it.
-      - name: Restore ESPHome build cache
-        id: build-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/esphome
-          key: esphome-build-${{ runner.os }}-${{ needs.prepare.outputs.esphome_version }}
-          restore-keys: |
-            esphome-build-${{ runner.os }}-
 
       - name: Write signing key for the hardened variant
         if: matrix.device == 'satellite1.secure'
@@ -183,44 +143,11 @@ jobs:
           substitutions: |
             esp32_fw_version=${{ needs.prepare.outputs.version }}
 
-      # One cache per ESPHome version: a run with an exact hit has nothing new
-      # to add. Only the default branch saves: releases can't read a cache
-      # saved on any other branch. The restore above counts as use, which keeps the
-      # cache from expiring (7 days unused) between releases.
-      - name: Save ESPHome build cache
-        id: save-cache
-        if: >-
-          needs.prepare.outputs.is_release != 'true'
-          && github.ref_name == github.event.repository.default_branch
-          && steps.build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/esphome
-          key: ${{ steps.build-cache.outputs.cache-primary-key }}
-
-      # Each entry is ~2.5 GB of a 10 GB repo quota shared with the lint
-      # cache: drop the ones for older ESPHome versions right away.
-      - name: Delete superseded build caches
-        if: steps.save-cache.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KEEP: ${{ steps.build-cache.outputs.cache-primary-key }}
-        run: |
-          set -euo pipefail
-          gh cache list --repo "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF}" \
-            --key "esphome-build-${RUNNER_OS}-" --limit 100 \
-            --json key,id -q ".[] | select(.key != \"${KEEP}\") | .id" \
-            | while read -r id; do
-                echo "Deleting cache ${id}"
-                gh cache delete "${id}" --repo "${GITHUB_REPOSITORY}" || true
-              done
-
       - name: Remove signing key
         if: always() && matrix.device == 'satellite1.secure'
         run: rm -f secure_boot_signing_key.pem
 
       - name: Stage versioned and channel artifacts
-        if: needs.prepare.outputs.is_release == 'true'
         env:
           DEVICE: ${{ matrix.device }}
           OUTDIR: ${{ steps.build.outputs.name }}
@@ -287,7 +214,6 @@ jobs:
             "${DEVICE}-${SAFE_VERSION}.ota.bin" "${DEVICE}-${SAFE_VERSION}.bin"
 
       - name: Upload build artifacts
-        if: needs.prepare.outputs.is_release == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware-${{ matrix.device }}
@@ -299,7 +225,6 @@ jobs:
   # so asset deletes/uploads are serialized across all three devices.
   publish:
     needs: [prepare, build]
-    if: needs.prepare.outputs.is_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -368,7 +293,7 @@ jobs:
 
   update_site_manifest:
     needs: publish
-    if: github.event_name == 'release' && github.event.release.prerelease == false
+    if: github.event.release.prerelease == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
