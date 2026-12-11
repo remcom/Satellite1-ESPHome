@@ -292,6 +292,7 @@ esphome logs config/satellite1.yaml
 | `tts_playback_start_timeout` | `5s` | How long a spoken reply may take to start |
 | `xmos_fw_version` | `"v2.0.3"` | XMOS release to install |
 | `doa_led_offset` / `doa_led_clockwise` | `"0"` / `"true"` | Direction Indicator calibration |
+| `update_base_url` | this repo's releases | Where firmware updates come from (`<url>/latest/`, `<url>/beta/`); local builds only |
 
 More XMOS-related options are in the [XMOS guide](docs/XMOS.md#for-people-with-their-own-yaml).
 
