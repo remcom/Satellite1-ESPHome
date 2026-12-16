@@ -4,8 +4,8 @@
 # steering, the wake word channel, the IC fast hold and the high-pass filter need XMOS firmware
 # with wake word steering; older firmware ignores them.
 #
-# Mic Mode, Beam Steering, Wake Word Channel, Fast Speech Hold, Mic High-Pass Filter and Wake Word
-# Level Control are set by the presets of Microphone Setup (common/xmos_firmware.yaml); changing one
+# Mic Mode, Echo Cancellation, Beam Steering, Wake Word Channel, Fast Speech Hold, Mic High-Pass
+# Filter and Wake Word Level Control are set by the presets of Microphone Setup (common/xmos_firmware.yaml); changing one
 # by hand makes it Custom. They and the diagnostic entities are disabled by default, so Home Assistant
 # only shows Microphone Setup, Mic Gain and Direction Indicator. They still apply on the device, and
 # can be enabled in Home Assistant. This only affects devices Home Assistant adds after this change.
@@ -172,6 +172,31 @@ select:
       - lambda: id(satellite1_id).set_mic_mode(static_cast<satellite1::XMOSMicMode>(i));
       - script.execute: xmos_mic_setup_check
 
+  # The mics the echo canceller runs on. "All four mics" cancels the echo before the beamformer, so
+  # steering the beam doesn't make the echo canceller start over, and voice direction keeps working
+  # while music plays. It costs more XMOS processing. Switching resets the echo canceller, so the
+  # echo comes through for a few seconds. Needs XMOS firmware v2.0.3 or newer; older firmware ignores it.
+  - platform: template
+    name: "Echo Cancellation"
+    id: xmos_aec_mode
+    icon: "mdi:speaker-off"
+    entity_category: config
+    disabled_by_default: true
+    optimistic: true
+    restore_value: true
+    # Order matches satellite1::XMOSAecMode
+    options:
+      - "Mic front end channels"
+      - "All four mics"
+    initial_option: "Mic front end channels"
+    on_value:
+      - lambda: id(satellite1_id).set_aec_mode(static_cast<satellite1::XMOSAecMode>(i));
+      # XMOS Firmware shows the mode
+      - text_sensor.template.publish:
+          id: xmos_firmware_version_text
+          state: !lambda 'return id(satellite1_id).status_string();'
+      - script.execute: xmos_mic_setup_check
+
   # What moves the beam ("Beam") and the mic pair ("Follow talker"). A wake word steers at once
   # in the first two. "Wake word only" keeps a TV or radio from pulling the beam away from you:
   # it stays in the blocking beam, where the XMOS cancels it.
@@ -262,6 +287,10 @@ script:
           if (mode.has_value()) {
             id(satellite1_id).set_mic_mode(static_cast<satellite1::XMOSMicMode>(mode.value()));
           }
+          auto aec_mode = id(xmos_aec_mode).active_index();
+          if (aec_mode.has_value()) {
+            id(satellite1_id).set_aec_mode(static_cast<satellite1::XMOSAecMode>(aec_mode.value()));
+          }
           auto policy = id(xmos_steer_policy).active_index();
           if (policy.has_value()) {
             id(satellite1_id).set_steer_policy(static_cast<satellite1::XMOSSteerPolicy>(policy.value()));
@@ -278,6 +307,10 @@ script:
           if (spk.has_value() && spk.value() <= satellite1::REF_MIX_LAST) {
             id(satellite1_id).set_ref_mix(static_cast<satellite1::XMOSRefMix>(spk.value()));
           }
+      # XMOS Firmware shows the echo canceller mode, known once it is set
+      - text_sensor.template.publish:
+          id: xmos_firmware_version_text
+          state: !lambda 'return id(satellite1_id).status_string();'
 
 interval:
   # Follow the talker while the voice assistant waits for or listens to a command

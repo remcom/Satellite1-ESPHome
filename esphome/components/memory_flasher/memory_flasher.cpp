@@ -65,7 +65,7 @@ bool MemoryFlasher::http_get_md5_(const std::string &md5_url, std::string &md5) 
 }
 
 bool MemoryFlasher::validate_url_(const std::string &url) {
-  if (!str_startswith(url, "http://") && !str_startswith(url, "https://")) {
+  if (!url.starts_with("http://") && !url.starts_with("https://")) {
     ESP_LOGE(TAG, "URL must start with 'http://' or 'https://'");
     return false;
   }

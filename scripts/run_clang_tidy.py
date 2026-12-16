@@ -111,13 +111,29 @@ def clang_options(idedata: dict, build_dir: Path) -> list[str]:
             return re.sub(r"_xesp\w+", "", flag)
         return flag
 
+    # The build's precompiled header (`-include .../cmake_pch.hxx`, ESP-IDF 6) is
+    # only a build speedup. Next to it sits GCC's .gch, which clang refuses
+    # (clang-diagnostic-ignored-gch), so leave the header out.
+    cxx_flags: list[str] = []
+    flags = iter(idedata["cxx_flags"])
+    for flag in flags:
+        if flag == "-include":
+            header = next(flags, "")
+            if not header.endswith("cmake_pch.hxx"):
+                cxx_flags += [flag, header]
+        elif flag != "-Winvalid-pch" and not (flag.startswith("-include") and flag.endswith("cmake_pch.hxx")):
+            cxx_flags.append(flag)
+
     cmd += [
         strip_esp_march(flag)
-        for flag in idedata["cxx_flags"]
+        for flag in cxx_flags
         if flag not in OMIT_FLAGS
         and not flag.startswith("-Werror")
         and not flag.startswith("-std=")
         and not flag.startswith("-mtune=esp")
+        # GCC driver specs (ESP-IDF 6 adds picolibc.specs); clang ignores them and
+        # reports clang-diagnostic-unused-command-line-argument as an error
+        and not flag.startswith("-specs=")
     ]
     cmd.append("-std=gnu++20")
 

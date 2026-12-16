@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   # Single source of truth: runs exactly the hooks in .pre-commit-config.yaml
   # (yamllint over config/ + .github/, ruff and clang-format over components/), so CI
@@ -32,8 +36,45 @@ jobs:
       - name: Run pre-commit
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
+  # clang-tidy needs the ESP-IDF toolchain and a codegen pass (~2 min), so it
+  # only runs when something it checks can have changed.
+  changes:
+    name: Detect C++ changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      cpp: ${{ steps.filter.outputs.cpp }}
+    steps:
+      - name: List changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT}" = "pull_request" ]; then
+            files=$(gh api --paginate "repos/${REPO}/pulls/${PR}/files" --jq '.[].filename')
+          elif [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+            # New branch: nothing to compare against, check everything.
+            echo "cpp=true" >> "$GITHUB_OUTPUT"; exit 0
+          else
+            files=$(gh api "repos/${REPO}/compare/${BEFORE}...${AFTER}" --jq '.files[].filename')
+          fi
+          printf '%s\n' "${files}"
+          if grep -qE '^(components/|esphome/components/|scripts/run_clang_tidy\.py$|requirements\.txt$|\.clang-tidy$|\.github/workflows/lint\.yaml$)' <<< "${files}"; then
+            echo "cpp=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cpp=false" >> "$GITHUB_OUTPUT"
+          fi
+
   clang-tidy:
     name: clang-tidy (components)
+    needs: changes
+    if: needs.changes.outputs.cpp == 'true'
     runs-on: ubuntu-latest
     # Cold cache pays for the one-off ESP-IDF toolchain download.
     timeout-minutes: 45
@@ -49,9 +90,13 @@ jobs:
           cache-dependency-path: requirements.txt
 
       # esphome.espidf keeps its toolchain and ccache under the platformdirs
-      # user cache; without this every run re-downloads ESP-IDF.
-      - name: Cache ESP-IDF toolchain
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # user cache; without this every run re-downloads ESP-IDF. It is ~2 GB,
+      # so only pushes to develop/main save it: pull requests restore the one
+      # from their base branch instead of each writing their own copy, which
+      # pushed the repo past its cache quota and evicted the useful entries.
+      - name: Restore ESP-IDF toolchain
+        id: idf-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/esphome
           key: esphome-idf-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
@@ -63,3 +108,10 @@ jobs:
 
       - name: Run clang-tidy on components/ and esphome/components/
         run: python3 scripts/run_clang_tidy.py
+
+      - name: Save ESP-IDF toolchain
+        if: github.event_name == 'push' && steps.idf-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/esphome
+          key: ${{ steps.idf-cache.outputs.cache-primary-key }}
