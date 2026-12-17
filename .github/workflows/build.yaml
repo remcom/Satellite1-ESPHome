@@ -222,6 +222,9 @@ jobs:
 
   # Single owner of both the versioned release and the rolling channel release,
   # so asset deletes/uploads are serialized across all three devices.
+  # A stable release is also published to the beta channel when it is at least
+  # as new as the beta there, so devices on Beta firmware aren't left behind on
+  # an older beta (v2.0.4 shipped while beta still served v2.0.4-beta3).
   publish:
     needs: [prepare, build]
     runs-on: ubuntu-latest
@@ -230,6 +233,8 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       CHANNEL: ${{ needs.prepare.outputs.channel }}
+      # This job has no checkout, so gh can't infer the repository from git.
+      GH_REPO: ${{ github.repository }}
 
     steps:
       - name: Download build artifacts
@@ -239,22 +244,31 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: Generate landing manifest
+      - name: Generate landing manifests
         run: |
-          REPO="${GITHUB_REPOSITORY}"
-          CHANNEL="${{ env.CHANNEL }}"
-
-          cat <<EOF > dist/channel/landing-manifest.json
+          set -euo pipefail
+          landing_manifest() {
+            local base="https://github.com/${GITHUB_REPOSITORY}/releases/download/$1"
+            cat <<EOF
           {
             "version": "${GITHUB_REF_NAME}",
             "devices": {
-              "satellite1": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1-manifest.json" },
-              "satellite1.ld2450": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1.ld2450-manifest.json" },
-              "satellite1.ld2410": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1.ld2410-manifest.json" },
-              "satellite1.secure": { "manifest_url": "https://github.com/${REPO}/releases/download/${CHANNEL}/satellite1.secure-manifest.json" }
+              "satellite1": { "manifest_url": "${base}/satellite1-manifest.json" },
+              "satellite1.ld2450": { "manifest_url": "${base}/satellite1.ld2450-manifest.json" },
+              "satellite1.ld2410": { "manifest_url": "${base}/satellite1.ld2410-manifest.json" },
+              "satellite1.secure": { "manifest_url": "${base}/satellite1.secure-manifest.json" }
             }
           }
           EOF
+          }
+          landing_manifest "${CHANNEL}" > dist/channel/landing-manifest.json
+          # The device manifests use paths relative to their release, so the same
+          # files serve the beta channel; only the landing manifest names a channel.
+          if [ "${CHANNEL}" = "latest" ]; then
+            mkdir -p dist/beta-channel
+            cp dist/channel/* dist/beta-channel/
+            landing_manifest beta > dist/beta-channel/landing-manifest.json
+          fi
 
       - name: Upload versioned artifacts to release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -287,6 +301,65 @@ jobs:
         with:
           tag_name: ${{ env.CHANNEL }}
           files: dist/channel/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Devices on Beta firmware only look at the beta channel. Give them this
+      # stable release unless the beta there is newer (a beta of the next version
+      # must not be replaced by an older stable: that would offer a downgrade).
+      - name: Check whether the beta channel is behind
+        id: beta
+        if: env.CHANNEL == 'latest'
+        run: |
+          set -euo pipefail
+          # No beta release or landing manifest yet: nothing to be behind of.
+          BETA_VERSION=$(gh release download beta -p landing-manifest.json -O - 2>/dev/null \
+            | jq -r '.version // empty' || true)
+          echo "Beta channel serves: ${BETA_VERSION:-nothing}, stable release: ${VERSION}"
+          update=$(python3 - "${VERSION}" "${BETA_VERSION}" <<'EOF'
+          import re, sys
+
+          def key(v):
+              m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]+\.?(\d+))?", v)
+              if not m:
+                  return None
+              major, minor, patch, pre = m.groups()
+              # A pre-release sorts before the final release of the same version.
+              return (int(major), int(minor), int(patch), 0 if pre else 1, int(pre or 0))
+
+          stable, beta = key(sys.argv[1]), key(sys.argv[2]) if sys.argv[2] else None
+          if stable is None:
+              print(f"::warning::Can't parse stable version '{sys.argv[1]}', leaving the beta channel alone", file=sys.stderr)
+              print("false")
+          elif sys.argv[2] and beta is None:
+              print(f"::warning::Can't parse beta channel version '{sys.argv[2]}', leaving it alone", file=sys.stderr)
+              print("false")
+          else:
+              print("true" if beta is None or stable >= beta else "false")
+          EOF
+          )
+          echo "Publish ${VERSION} to the beta channel: ${update}"
+          echo "update=${update}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete superseded beta channel assets
+        if: steps.beta.outputs.update == 'true'
+        run: |
+          set -uo pipefail
+          EXISTING=$(gh release view beta --json assets -q '.assets[].name' 2>/dev/null || true)
+          STALE=$(grep -E '^(satellite1|landing-manifest\.json$)' <<< "$EXISTING" || true)
+          for asset in $STALE; do
+            echo "Deleting old asset: $asset"
+            gh release delete-asset beta "$asset" -y || true
+          done
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload stable release to the beta channel
+        if: steps.beta.outputs.update == 'true'
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: beta
+          files: dist/beta-channel/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
