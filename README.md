@@ -2,7 +2,7 @@
 
 **Actively maintained ESPHome firmware for the FutureProofHomes Satellite1 voice assistant: local voice control, synchronized 24-bit multi-room audio, a four-mic XMOS beamforming front end, and presence detection — tracking upstream ESPHome closely.**
 
-[![Stable](https://img.shields.io/badge/Stable-v2.0.4-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4)
+[![Stable](https://img.shields.io/badge/Stable-v2.0.5-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.5)
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue)](https://esphome.io)
 [![XMOS](https://img.shields.io/badge/XMOS-v2.0.3-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.0.3)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatible-green)](https://www.home-assistant.io/)
@@ -19,7 +19,7 @@ This is an actively maintained ESPHome firmware fork for the [FutureProofHomes S
 >
 > **Updating from v2.0.0–v2.0.2?** **Microphone Setup** replaces the **XMOS Firmware Variant** select and the **Reset XMOS Audio Settings** button; update automations that use them. See the [v2.0.3 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.3).
 >
-> **Updating to v2.0.4?** It needs **Home Assistant 2026.9 or newer**. The XMOS is flashed to v2.0.3 on the first boot (about a minute, no internet needed, don't unplug it); your Microphone Setup is kept. See the [v2.0.4 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4).
+> **Updating from v2.0.3 or older?** v2.0.4 and newer need **Home Assistant 2026.9 or newer**. The XMOS is flashed to v2.0.3 on the first boot (about a minute, no internet needed, don't unplug it); your Microphone Setup is kept. See the [v2.0.4 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4).
 
 ### Highlights
 
@@ -153,11 +153,11 @@ Both this fork and the official [FutureProofHomes firmware](https://github.com/F
 
 ### Compared with the official firmware
 
-Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**v0.2.2**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2) (stable) and [**v0.3.0-beta.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.3.0-beta.0) (beta).
+Latest releases, as of December 2026: this fork **v2.0.5**, FutureProofHomes [**v0.2.2**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2) (stable) and [**v0.3.0-beta.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.3.0-beta.0) (beta).
 
 **ESP firmware**
 
-| | This fork v2.0.4 | FPH v0.2.2 | FPH v0.3.0-beta.0 |
+| | This fork v2.0.5 | FPH v0.2.2 | FPH v0.3.0-beta.0 |
 | --- | --- | --- | --- |
 | ESPHome | 2026.12.1 (ESP-IDF 6.1.1) | 2026.10.2 | 2026.10.2 |
 | XMOS firmware it installs | v2.0.3 (this fork's) | v1.1.0 | v1.2.0-beta.0 |
@@ -306,7 +306,7 @@ More XMOS-related options are in the [XMOS guide](docs/XMOS.md#for-people-with-t
 ## FAQ
 
 **Is this ready for daily use?**
-Yes, v2.0.4 is the current stable release and works for daily use with the default settings. Betas are for testers; each release has detailed notes on what changed and how to go back.
+Yes, v2.0.5 is the current stable release and works for daily use with the default settings. Betas are for testers; each release has detailed notes on what changed and how to go back.
 
 **Is this affiliated with FutureProofHomes?**
 No. It's an independent, community-maintained fork of their open-source firmware. Hardware design and the original firmware are FutureProofHomes' work.
