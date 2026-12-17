@@ -137,7 +137,6 @@ binary_sensor:
       # Cable inserted - switch to line-out DAC
       #  - Bring the PCM5122 out of powerdown before routing audio to it
       #  - TAS2780 is no longer in use, deactivate it
-      #  - Enable Sendspin static delay adjustment to apply the persisted delay when using the external audio output
       - script.execute: pcm5122_ensure_active
       - script.execute: tas2780_ensure_powerdown
       - audio_dac.mute_on: speaker_dac_tas2780
@@ -147,7 +146,6 @@ binary_sensor:
       - lambda: id(jack_plugged_recently) = true;
       - script.execute: control_leds
       - delay: 200ms
-      - sendspin.media_source.enable_static_delay_adjustment:
       - script.execute:
           id: play_sound
           priority: false
@@ -158,7 +156,6 @@ binary_sensor:
 
     on_release:
       # Cable removed - switch back to speaker DAC
-      #  - Disable Sendspin static delay adjustment when using the internal speaker
       #  - TAS2780 is reactivated by on_state once audio is actually playing
       #  - PCM5122 is no longer in use, put it into powerdown
       - audio_dac.mute_on: speaker_dac_pcm5122
@@ -168,7 +165,6 @@ binary_sensor:
       - script.execute: pcm5122_ensure_powerdown
       - lambda: id(jack_unplugged_recently) = true;
       - script.execute: control_leds
-      - sendspin.media_source.disable_static_delay_adjustment:
       - delay: 200ms
       - script.execute:
           id: play_sound
@@ -327,6 +323,10 @@ media_source:
   - platform: sendspin
     id: sendspin_media_source
     bits_per_sample: ${media_bits_per_sample}
+    # The static delay stays adjustable on both outputs (the default; the built-in speaker lags
+    # ~45-50 ms, more than fixed_delay's 10 ms cap). Sendspin stores one value, so recalibrate in
+    # Music Assistant after switching between the speaker and the line-out.
+    static_delay_adjustable: true
     # Preference order: FLAC is the least processor intensive. No Opus: it always decodes
     # to 16 bits, which would undo media_bits_per_sample (the Voice PE dropped it too).
     codecs: [flac, pcm]

@@ -17,14 +17,6 @@ wifi:
   on_connect:
     - delay: 5s  # Gives time for improv results to be transmitted
     - ble.disable:
-    # Enable/disable Sendspin static adjustment delay if the jack is plugged in or not
-    - if:
-        condition:
-          - binary_sensor.is_on: line_out_sensor
-        then:
-          - sendspin.media_source.enable_static_delay_adjustment:
-        else:
-          - sendspin.media_source.disable_static_delay_adjustment:
 
 satellite1:
   on_xmos_no_response:
