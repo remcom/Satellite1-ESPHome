@@ -312,9 +312,24 @@ jobs:
         if: env.CHANNEL == 'latest'
         run: |
           set -euo pipefail
-          # No beta release or landing manifest yet: nothing to be behind of.
-          BETA_VERSION=$(gh release download beta -p landing-manifest.json -O - 2>/dev/null \
-            | jq -r '.version // empty' || true)
+          # Fail closed: only a beta release confirmed not to exist counts as
+          # "nothing to be behind of". Any other error leaves the beta channel
+          # alone, so a failed lookup can never replace a newer beta.
+          skip() {
+            echo "::warning::$1, leaving the beta channel alone"
+            echo "update=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          BETA_VERSION=""
+          if ! ASSETS=$(gh release view beta --json assets -q '.assets[].name' 2>gh_err); then
+            grep -qx 'release not found' gh_err || skip "Can't read the beta release: $(cat gh_err)"
+          elif grep -qx 'landing-manifest.json' <<< "${ASSETS}"; then
+            BETA_VERSION=$(gh release download beta -p landing-manifest.json -O - | jq -r '.version // empty') \
+              || skip "Can't read the beta landing manifest"
+            [ -n "${BETA_VERSION}" ] || skip "The beta landing manifest has no version"
+          else
+            skip "The beta release has no landing manifest"
+          fi
           echo "Beta channel serves: ${BETA_VERSION:-nothing}, stable release: ${VERSION}"
           update=$(python3 - "${VERSION}" "${BETA_VERSION}" <<'EOF'
           import re, sys
@@ -340,6 +355,8 @@ jobs:
           )
           echo "Publish ${VERSION} to the beta channel: ${update}"
           echo "update=${update}" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Delete superseded beta channel assets
         if: steps.beta.outputs.update == 'true'
