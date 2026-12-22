@@ -50,6 +50,7 @@ api:
         - router.speaker.switch_output:
             id: router_speaker
             target_speaker: i2s_tas2780_speaker
+        - script.execute: apply_speaker_eq
         - script.execute: pcm5122_ensure_powerdown
 
     - action: switch_to_lineout
@@ -59,6 +60,7 @@ api:
         - router.speaker.switch_output:
             id: router_speaker
             target_speaker: i2s_pcm5122_speaker
+        - script.execute: apply_speaker_eq
         - script.execute: tas2780_ensure_powerdown
 
 number:
@@ -143,6 +145,7 @@ binary_sensor:
       - router.speaker.switch_output:
           id: router_speaker
           target_speaker: i2s_pcm5122_speaker
+      - script.execute: apply_speaker_eq
       - lambda: id(jack_plugged_recently) = true;
       - script.execute: control_leds
       - delay: 200ms
@@ -162,6 +165,7 @@ binary_sensor:
       - router.speaker.switch_output:
           id: router_speaker
           target_speaker: i2s_tas2780_speaker
+      - script.execute: apply_speaker_eq
       - script.execute: pcm5122_ensure_powerdown
       - lambda: id(jack_unplugged_recently) = true;
       - script.execute: control_leds
@@ -323,6 +327,10 @@ media_source:
   - platform: sendspin
     id: sendspin_media_source
     bits_per_sample: ${media_bits_per_sample}
+    # Plays earlier by the latency XMOS firmware with the speaker equalizer adds, also while the
+    # equalizer is off: 1 ms limiter look-ahead and 5 ms playout reserve. Keeps the static delay
+    # calibrated with XMOS v2.0.3 or older valid. Release it together with that XMOS firmware.
+    fixed_delay: 6ms
     # The static delay stays adjustable on both outputs (the default; the built-in speaker lags
     # ~45-50 ms, more than fixed_delay's 10 ms cap). Sendspin stores one value, so recalibrate in
     # Music Assistant after switching between the speaker and the line-out.

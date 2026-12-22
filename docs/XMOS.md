@@ -7,6 +7,7 @@ This guide covers:
 - [What the XMOS does](#what-the-xmos-does)
 - [Two echo cancellation modes: Standard and Beamforming (AEC4)](#two-echo-cancellation-modes)
 - [Microphone Setup: choosing the mode](#microphone-setup)
+- [Speaker equalizer](#speaker-equalizer)
 - [Audio settings reference](#audio-settings-reference)
 - [Direction of arrival and the Direction Indicator](#direction-of-arrival-and-the-direction-indicator)
 - [Recommended setups](#recommended-setups)
@@ -98,6 +99,22 @@ Standard firmware before this change modelled the left and right channels separa
 - **Changing one of the preset's audio settings by hand** (they're hidden by default, see below) switches Microphone Setup to **Custom**. Custom keeps your settings. Pick a preset again to go back to its recommended settings.
 - **Mic Gain** and **Direction Indicator** aren't part of the presets: they stay as you set them.
 - **Updating from an older release** keeps what you had: Microphone Setup and Echo Cancellation match your installed variant and settings, or Microphone Setup shows Custom if you changed any of them.
+
+---
+
+## Speaker equalizer
+
+The XMOS equalizes everything the device plays: music, replies and sounds. The echo canceller gets the equalized audio as its reference, so it keeps cancelling what the speaker really plays, also when you change the settings. Needs XMOS firmware newer than v2.0.3; with older firmware these settings do nothing.
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Speaker Equalizer** | Off | Corrects the built-in speaker. Pick the crossover inside your smart speaker: **Black** (after 9/26) or **Red** (before 9/26). The profiles are the ones FutureProofHomes made |
+| **Speaker Bass**, **Speaker Treble** | 0 dB | ±6 dB below ~200 Hz and above ~4 kHz, on top of the profile |
+| **Line-Out Bass**, **Line-Out Treble** | 0 dB | The same for the 3.5 mm line-out, which has no profile |
+
+- The device switches between the speaker and line-out settings together with the output.
+- Boosting bass or treble lowers the overall level by the same amount, so loud music doesn't distort. A limiter catches what's left.
+- With everything on Off and 0 dB the audio passes through unchanged.
 
 ---
 

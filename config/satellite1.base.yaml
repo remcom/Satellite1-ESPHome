@@ -87,6 +87,7 @@ packages:
   timer: !include common/timer.yaml
   led_ring: !include common/led_ring.yaml
   xmos_audio: !include common/xmos_audio.yaml
+  speaker_eq: !include common/speaker_eq.yaml
   xmos_firmware: !include common/xmos_firmware.yaml
 
   ## OPTIONAL COMPONENTS
@@ -130,6 +131,7 @@ satellite1:
       # Matches Microphone Setup to the running firmware once, see common/xmos_firmware.yaml
       - script.execute: xmos_mic_setup_check
       - script.execute: apply_xmos_mic_settings
+      - script.execute: apply_speaker_eq
 
   on_xmos_detached:
     then:

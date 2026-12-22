@@ -60,6 +60,7 @@ After installing, the device starts a **BLE Improv** session so you can set up W
 - **Now-playing info** — **Title**, **Artist**, **Track Progress**, **Track Duration**, **Track Number** and **Year** sensors, plus the **Sendspin Pairing Code**
 - **Media player entity** — play any URL or Home Assistant media, with separate **Announcement Volume** so TTS and alerts stay audible on a quiet device
 - **Speaker channel output** — *Mono (Left + Right)*, *Left Channel Only* or *Right Channel Only*, to build stereo pairs from two devices
+- **Speaker Equalizer** — correction for the built-in speaker (black or red crossover), with **Bass** and **Treble** for the speaker and the line-out separately. Runs on the XMOS with a limiter; needs XMOS firmware newer than v2.0.3
 - **Line-out jack detection** — **Line-Out Connected** sensor; the device switches between the TAS2780 speaker and the PCM5122 line-out automatically, with a sound and LED animation
 - **Ducking** — music lowers during announcements and voice assistant replies
 

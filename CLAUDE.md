@@ -63,6 +63,10 @@ Everything else (i2s_audio full duplex bus, fusb302b, tas2780, pcm5122, resample
 - The image is fetched by a tag-carrying name (`satellite1_xmos-${xmos_fw_version}.factory.bin`) from `xmos_fw_release_url`, so the build needs internet.
 - The XMOS persists nothing: every setting is re-sent from `on_xmos_connected` (`apply_xmos_mic_settings`). New settings must be added there and, if a preset sets them, to the 7-value preset tuples (`xmos_preset_cover_on/off`), `xmos_apply_mic_setup` and `xmos_mic_setup_check`, plus `- script.execute: xmos_mic_setup_check` in the setting's on_value.
 
+### Speaker equalizer
+
+`common/speaker_eq.yaml` builds the filters (profile + bass + treble, max 8) and sends them with `set_speaker_eq` in one message. `apply_speaker_eq` must run after every output switch (`router.speaker.switch_output`), since speaker and line-out have their own settings. Protocol: `docs/device-control-spi-protocol.md` in Satellite1-XMOS.
+
 ## Key Component IDs
 
 Important IDs used across YAML configs:
