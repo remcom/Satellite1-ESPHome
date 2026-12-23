@@ -65,7 +65,7 @@ Everything else (i2s_audio full duplex bus, fusb302b, tas2780, pcm5122, resample
 
 ### Speaker equalizer
 
-`common/speaker_eq.yaml` builds the filters (profile + bass + treble, max 8) and sends them with `set_speaker_eq` in one message. `apply_speaker_eq` must run after every output switch (`router.speaker.switch_output`), since speaker and line-out have their own settings. Protocol: `docs/device-control-spi-protocol.md` in Satellite1-XMOS.
+`common/speaker_eq.yaml` builds the filters (profile + bass + treble, max 8) and sends them with `set_speaker_eq` in one message. `apply_output_audio_settings` (`common/media_player.yaml`) must run after every output switch (`router.speaker.switch_output`): it sends the equalizer and the echo reference, which both differ between speaker and line-out. Protocol: `docs/device-control-spi-protocol.md` in Satellite1-XMOS.
 
 ## Key Component IDs
 

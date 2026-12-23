@@ -80,7 +80,7 @@ Both modes cancel against **one** (mono) reference: exactly what the single spea
 
 Standard firmware before this change modelled the left and right channels separately. With stereo music on the mono speaker that never settles on one solution, and in the XMOS simulator it removed ~10 dB less echo (see [voice-simulation.md](https://github.com/remcom/Satellite1-XMOS/blob/develop/docs/voice-simulation.md)).
 
-- With the **3.5 mm line-out** and stereo speakers, the echo canceller only partly removes stereo music.
+- With the **3.5 mm line-out**, the reference is always the mix of left and right: `Speaker channel output` only applies to the built-in speaker. With stereo speakers, the echo canceller only partly removes stereo music.
 - Spoken replies, announcements and timer sounds are mono and are always fully cancelled.
 
 ---

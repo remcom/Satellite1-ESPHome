@@ -50,7 +50,7 @@ api:
         - router.speaker.switch_output:
             id: router_speaker
             target_speaker: i2s_tas2780_speaker
-        - script.execute: apply_speaker_eq
+        - script.execute: apply_output_audio_settings
         - script.execute: pcm5122_ensure_powerdown
 
     - action: switch_to_lineout
@@ -60,7 +60,7 @@ api:
         - router.speaker.switch_output:
             id: router_speaker
             target_speaker: i2s_pcm5122_speaker
-        - script.execute: apply_speaker_eq
+        - script.execute: apply_output_audio_settings
         - script.execute: tas2780_ensure_powerdown
 
 number:
@@ -114,12 +114,8 @@ select:
             ESP_LOGI("main", "No channel selected");
             return esphome::tas2780::ChannelSelect::MONO_DWN_MIX;
       # The XMOS echo canceller needs a reference of what the speaker actually plays. Option order
-      # matches satellite1::XMOSRefMix. Also re-applied from apply_xmos_mic_settings on (re)connect.
-      - lambda: |-
-          auto index = id(tas_mode_select).active_index();
-          id(satellite1_id).set_ref_mix(index.has_value() && index.value() <= satellite1::REF_MIX_LAST
-                                            ? static_cast<satellite1::XMOSRefMix>(index.value())
-                                            : satellite1::REF_MIX_DOWNMIX);
+      # matches satellite1::XMOSRefMix.
+      - script.execute: apply_echo_reference
 
 binary_sensor:
   - platform: gpio
@@ -145,7 +141,7 @@ binary_sensor:
       - router.speaker.switch_output:
           id: router_speaker
           target_speaker: i2s_pcm5122_speaker
-      - script.execute: apply_speaker_eq
+      - script.execute: apply_output_audio_settings
       - lambda: id(jack_plugged_recently) = true;
       - script.execute: control_leds
       - delay: 200ms
@@ -165,7 +161,7 @@ binary_sensor:
       - router.speaker.switch_output:
           id: router_speaker
           target_speaker: i2s_tas2780_speaker
-      - script.execute: apply_speaker_eq
+      - script.execute: apply_output_audio_settings
       - script.execute: pcm5122_ensure_powerdown
       - lambda: id(jack_unplugged_recently) = true;
       - script.execute: control_leds
@@ -378,11 +374,12 @@ media_player:
           duration: 0.0s
     # Restore audio ducking when not actively playing announcements or running voice assistant
     on_state:
+      # The output in use, not the jack: the switch_to_* actions can pick either one.
       # Ensure TAS2780 is active when audio is playing through the internal speaker
       - if:
           condition:
             and:
-              - binary_sensor.is_off: line_out_sensor
+              - lambda: return id(router_speaker).get_active_output() == id(i2s_tas2780_speaker);
               - or:
                   - media_player.is_playing: external_media_player
                   - media_player.is_announcing: external_media_player
@@ -392,7 +389,7 @@ media_player:
       - if:
           condition:
             and:
-              - binary_sensor.is_on: line_out_sensor
+              - lambda: return id(router_speaker).get_active_output() == id(i2s_pcm5122_speaker);
               - or:
                   - media_player.is_playing: external_media_player
                   - media_player.is_announcing: external_media_player
@@ -413,6 +410,26 @@ media_player:
                 duration: 1.0s
 
 script:
+  # Sends the XMOS the settings that depend on the output in use. Run after every output switch.
+  - id: apply_output_audio_settings
+    then:
+      - script.execute: apply_echo_reference
+      - script.execute: apply_speaker_eq
+
+  # Tells the XMOS echo canceller what the output in use plays: the channel the TAS2780 plays
+  # (Speaker channel output), or both channels on the line-out, which ignores that setting. Also run
+  # from apply_xmos_mic_settings on (re)connect, the XMOS does not persist it.
+  - id: apply_echo_reference
+    then:
+      - lambda: |-
+          auto mix = satellite1::REF_MIX_DOWNMIX;
+          const auto index = id(tas_mode_select).active_index();
+          if (id(router_speaker).get_active_output() != id(i2s_pcm5122_speaker) && index.has_value() &&
+              index.value() <= satellite1::REF_MIX_LAST) {
+            mix = static_cast<satellite1::XMOSRefMix>(index.value());
+          }
+          id(satellite1_id).set_ref_mix(mix);
+
   # Script executed when we want to play sounds on the device.
   - id: play_sound
     parameters:
@@ -479,7 +496,7 @@ script:
       - if:
           condition:
             or:
-              - binary_sensor.is_off: line_out_sensor
+              - lambda: return id(router_speaker).get_active_output() == id(i2s_tas2780_speaker);
               - lambda: return id(tas2780_active);
           then:
             - tas2780.activate:
@@ -575,7 +592,7 @@ interval:
             - script.execute: tas2780_ensure_powerdown
       - if:
           condition:
-            - binary_sensor.is_on: line_out_sensor
+            - lambda: return id(router_speaker).get_active_output() == id(i2s_pcm5122_speaker);
             - lambda: return id(pcm5122_active);
             - for:
                 time: 60s
