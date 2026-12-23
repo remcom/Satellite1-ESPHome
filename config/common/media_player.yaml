@@ -327,7 +327,7 @@ media_source:
   - platform: sendspin
     id: sendspin_media_source
     bits_per_sample: ${media_bits_per_sample}
-    # Plays earlier by the latency XMOS firmware with the speaker equalizer adds, also while the
+    # Plays earlier by the latency XMOS firmware v2.1.0 or newer adds, also while the
     # equalizer is off: 1 ms limiter look-ahead and 5 ms playout reserve. Keeps the static delay
     # calibrated with XMOS v2.0.3 or older valid. Release it together with that XMOS firmware.
     fixed_delay: 6ms

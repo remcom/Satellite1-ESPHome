@@ -1,5 +1,5 @@
 # Speaker equalizer, run by the XMOS on everything the device plays, before its echo canceller takes
-# the reference. Needs XMOS firmware with the speaker equalizer (newer than v2.0.3); with older
+# the reference. Needs XMOS firmware with the speaker equalizer (v2.1.0 or newer); with older
 # firmware these settings have no effect.
 #
 # The built-in speaker and the line-out have settings of their own: a correction for the small
