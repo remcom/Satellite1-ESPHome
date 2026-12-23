@@ -2,7 +2,7 @@
 
 **Actively maintained ESPHome firmware for the FutureProofHomes Satellite1 voice assistant: local voice control, synchronized 24-bit multi-room audio, a four-mic XMOS beamforming front end, and presence detection — tracking upstream ESPHome closely.**
 
-[![Stable](https://img.shields.io/badge/Stable-v2.0.4-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4)
+[![Stable](https://img.shields.io/badge/Stable-v2.0.5-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.5)
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.2-blue)](https://esphome.io)
 [![XMOS](https://img.shields.io/badge/XMOS-v2.1.0-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.1.0)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatible-green)](https://www.home-assistant.io/)
@@ -19,7 +19,7 @@ This is an actively maintained ESPHome firmware fork for the [FutureProofHomes S
 >
 > **Updating from v2.0.0–v2.0.2?** **Microphone Setup** replaces the **XMOS Firmware Variant** select and the **Reset XMOS Audio Settings** button; update automations that use them. See the [v2.0.3 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.3).
 >
-> **Updating to v2.0.4?** It needs **Home Assistant 2026.9 or newer**. The XMOS is flashed to v2.0.3 on the first boot (about a minute, no internet needed, don't unplug it); your Microphone Setup is kept. See the [v2.0.4 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4).
+> **Updating from v2.0.3 or older?** v2.0.4 and newer need **Home Assistant 2026.9 or newer**. The XMOS is flashed to v2.0.3 on the first boot (about a minute, no internet needed, don't unplug it); your Microphone Setup is kept. See the [v2.0.4 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4).
 
 ### Highlights
 
@@ -155,14 +155,14 @@ Both this fork and the official [FutureProofHomes firmware](https://github.com/F
 
 ### Compared with the official firmware
 
-Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**v0.2.2**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2) (stable) and [**v0.3.0-beta.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.3.0-beta.0) (beta).
+Latest releases, as of December 2026: this fork **v2.0.5** (stable) and **v2.0.6** (beta), FutureProofHomes [**v0.3.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.3.0) (stable) and the release before it, [**v0.2.2**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2). The table shows the v2.0.6 beta; v2.0.5 has no speaker equalizer or Ethernet and installs XMOS firmware v2.0.3.
 
 **ESP firmware**
 
-| | This fork v2.0.4 | FPH v0.2.2 | FPH v0.3.0-beta.0 |
+| | This fork v2.0.6 (beta) | FPH v0.2.2 | FPH v0.3.0 |
 | --- | --- | --- | --- |
 | ESPHome | 2026.12.2 (ESP-IDF 6.1.1) | 2026.10.2 | 2026.10.2 |
-| XMOS firmware it installs | v2.1.0 (this fork's) | v1.1.0 | v1.2.0-beta.0 |
+| XMOS firmware it installs | v2.1.0 (this fork's) | v1.1.0 | v1.2.0 |
 | Drivers kept locally | `satellite1`, `memory_flasher`; everything else from ESPHome core | + `i2s_audio`, `fusb302b`, `tas2780`, `satellite1_radar`, `ltr_als_ps`, `speaker_source` | + `ethernet`, `w5500_link_monitor` |
 | Music bit depth | 24-bit (32-bit mixer) | 16-bit | 16-bit |
 | Mic settings in Home Assistant | Microphone Setup, Mic Mode, Beam Steering, Mic Gain, Wake Word Channel and more | — | — |
@@ -173,7 +173,7 @@ Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**
 | Power saving when idle | Speaker amplifier (TAS2780) and line-out DAC (PCM5122) powered down after about a minute without playback (idle or paused); the output not in use stays powered down | — (both stay on; the amplifier is only switched off while the XMOS is flashed) | — (both stay on; the amplifier is only switched off while the XMOS is flashed) |
 | Radar | Separate LD2410 and LD2450 builds | One build that detects the radar | One build that detects the radar |
 | Wake words | Okay Nabu, Hey Jarvis, Hey Mycroft, Stop | Okay Nabu, Hey Jarvis, Stop | Okay Nabu, Hey Jarvis, Stop |
-| Speaker EQ | — | — | EQ profile select for the red (before 9/26) and black (after 9/26) crossover boards, applied in the XMOS |
+| Speaker EQ | Equalizer select for the black (after 9/26) and red (before 9/26) crossover boards, plus bass and treble for the speaker and the line-out separately, applied in the XMOS | — | EQ profile select for the red (before 9/26) and black (after 9/26) crossover boards, applied in the XMOS |
 | Ethernet | PoE Shoe (W5500), experimental; switches to and from Wi-Fi without a restart | — | PoE Shoe (W5500), falls back to Wi-Fi |
 | Wake word verification by Home Assistant | Yes (Home Assistant 2026.12 or newer) | — | — |
 | Ambient light calibration | Calibration factor in Home Assistant | Calibration factor in Home Assistant | Calibration factor in Home Assistant |
@@ -182,7 +182,7 @@ Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**
 
 **XMOS firmware**
 
-| | This fork [v2.1.0](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.1.0) | FPH [v1.1.0](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.1.0) | FPH [v1.2.0-beta.0](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.2.0-beta.0) |
+| | This fork [v2.1.0](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.1.0) | FPH [v1.1.0](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.1.0) | FPH [v1.2.0](https://github.com/FutureProofHomes/Satellite1-XMOS/releases/tag/v1.2.0) |
 | --- | --- | --- | --- |
 | Microphones | All four | All four, AEC residuals averaged | All four, AEC residuals averaged |
 | Voice library | lib_voice 2.0.0 | fwk_voice 0.9.0 | fwk_voice 0.9.0 |
@@ -192,7 +192,7 @@ Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**
 | Echo reference | Mono, matched to the speaker channel the TAS2780 plays (L+R, left or right) | Mono, always L+R | Mono, always L+R |
 | Mic gain | 0–30 dB, after echo cancellation | Fixed 10x | Fixed 10x |
 | Wake word channel | Own AGC; choice of AEC+IC+NS, AEC+IC or AEC only | No AGC of its own | No AGC of its own |
-| Speaker EQ | — | — | On the speaker output, profile picked by the ESP firmware |
+| Speaker EQ | On everything the device plays, up to 8 filters with a limiter, sent by the ESP firmware | — | On the speaker output, profile picked by the ESP firmware |
 | Telemetry | Echo reduction, reference drops, clipping, wake word timing | — | — |
 | SPI protocol / USB | `0x11`, SPI only | `0x11`, SPI only | `0x11`, SPI only |
 
@@ -309,7 +309,7 @@ More XMOS-related options are in the [XMOS guide](docs/XMOS.md#for-people-with-t
 ## FAQ
 
 **Is this ready for daily use?**
-Yes, v2.0.4 is the current stable release and works for daily use with the default settings. Betas are for testers; each release has detailed notes on what changed and how to go back.
+Yes, v2.0.5 is the current stable release and works for daily use with the default settings. Betas are for testers; each release has detailed notes on what changed and how to go back.
 
 **Is this affiliated with FutureProofHomes?**
 No. It's an independent, community-maintained fork of their open-source firmware. Hardware design and the original firmware are FutureProofHomes' work.

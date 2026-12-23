@@ -4,8 +4,6 @@ __pycache__
 esphome-env/
 *.egg-info/
 
-.esphome_repo
-.esp-adf
 .tox/
 .pio/
 .temp/
@@ -19,9 +17,6 @@ sdkconfig.esp32-s3-idf
 
 **/.esphome/
 **/secrets.yaml
-
-/wake-word-benchmark/
-/Docker/firmware_server/shared-folder
 
 **/.DS_Store
 *.tmp

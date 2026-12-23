@@ -13,18 +13,6 @@ esphome:
     name: ${company_name}.${project_name}
     version: ${esp32_fw_version}
 
-improv_ble:
-  authorizer: btn_action
-  on_start:
-    - lambda: id(improv_ble_in_progress) = true;
-    - script.execute: control_leds
-  on_provisioned:
-    - lambda: id(improv_ble_in_progress) = false;
-    - script.execute: control_leds
-  on_stop:
-    - lambda: id(improv_ble_in_progress) = false;
-    - script.execute: control_leds
-
 external_components:
   # FPH Custom Components - fetched from GitHub for remote/dashboard builds
   - source:

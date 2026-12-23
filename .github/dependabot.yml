@@ -37,4 +37,4 @@ updates:
 # specific release or dev commit (with its matching nightly image tag), and
 # moving it is a manual job -- bump the pin,
 # rebuild all four variants, check the RAM/flash numbers -- not something to
-# merge from a bot PR. See the ESPHome upgrade steps in CLAUDE.md.
+# merge from a bot PR. See the ESPHome version pin in CLAUDE.md.

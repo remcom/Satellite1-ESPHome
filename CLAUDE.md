@@ -89,7 +89,7 @@ Important IDs used across YAML configs:
 - ESPHome version pinned in `requirements.txt` (the single source of truth; CI's build workflow passes that version to build-action as the image tag. A dev commit SHA also works if its trailing comment names the matching nightly image tag, e.g. `2026.11.0-dev20261101`; `min_version` in `satellite1.base.yaml` is the floor for dashboard builds. After changing the pin, reinstall with `pip install --force-reinstall --no-deps`)
 - Python 3.12-3.14 required (ESPHome constraint: `requires-python = ">=3.12.0,<3.15"`)
 - XMOS firmware version defined in `satellite1.base.yaml` (`xmos_fw_version` substitution)
-- User docs: `README.md` (feature overview), `docs/XMOS.md` (XMOS settings/variants). Release notes are drafted as `RELEASE_NOTES_vX.Y.Z-betaN.md` in the repo root (untracked) and follow the previous release's structure
+- User docs: `README.md` (feature overview), `docs/XMOS.md` (XMOS settings/variants). Release notes are drafted as `docs/release-notes/RELEASE_NOTES_vX.Y.Z-betaN.md` and follow the previous release's structure
 
 ## Release notes structure
 
@@ -108,7 +108,7 @@ Intro: 1-3 short paragraphs, what this release is and why to update.
 ## 🔄 Updating / ↩️ Going back / 📦 Firmware variants / 🔗 Full Changelog / 💬 Feedback
 ```
 
-- Keep the summary part **under ~3 KB** (CI warns and truncates at 4 KB). Check with `awk 'NR==1 && /^# /{next} /^## /{exit} {print}' RELEASE_NOTES_vX.Y.Z.md | wc -c`
+- Keep the summary part **under ~3 KB** (CI warns and truncates at 4 KB). Check with `awk 'NR==1 && /^# /{next} /^## /{exit} {print}' docs/release-notes/RELEASE_NOTES_vX.Y.Z.md | wc -c`
 - The summary must make sense on its own: no in-page anchor links (`#-updating-...`), they don't work in HA. Use absolute URLs
 - Never put a line starting with `## ` in the intro; that ends the summary early
 
