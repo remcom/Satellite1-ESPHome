@@ -36,6 +36,48 @@ jobs:
       - name: Run pre-commit
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
+  # Firmware is only compiled at release time, so catch a config that no longer validates here.
+  # Keep the variants in sync with the build matrix in build.yaml.
+  config:
+    name: Validate configs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install ESPHome
+        run: pip install -r requirements.txt
+
+      # The secure variant only validates with a key present. Pull requests can't read the real one.
+      - name: Generate a throwaway signing key
+        run: openssl genrsa -out secure_boot_signing_key.pem 3072
+
+      - name: Run esphome config on every variant
+        run: |
+          set -uo pipefail
+          failed=0
+          for device in satellite1 satellite1.ld2410 satellite1.ld2450 satellite1.secure; do
+            echo "::group::${device}"
+            if esphome config "config/${device}.yaml" > config.log 2>&1; then
+              grep -E '^(WARNING|INFO Configuration)' config.log || true
+              echo "::endgroup::"
+            else
+              cat config.log
+              echo "::endgroup::"
+              echo "::error file=config/${device}.yaml::${device} does not validate"
+              failed=1
+            fi
+          done
+          exit "${failed}"
+
   # clang-tidy needs the ESP-IDF toolchain and a codegen pass (~2 min), so it
   # only runs when something it checks can have changed.
   changes:
