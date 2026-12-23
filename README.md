@@ -3,7 +3,7 @@
 **Actively maintained ESPHome firmware for the FutureProofHomes Satellite1 voice assistant: local voice control, synchronized 24-bit multi-room audio, a four-mic XMOS beamforming front end, and presence detection — tracking upstream ESPHome closely.**
 
 [![Stable](https://img.shields.io/badge/Stable-v2.0.4-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4)
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.1-blue)](https://esphome.io)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.2-blue)](https://esphome.io)
 [![XMOS](https://img.shields.io/badge/XMOS-v2.1.0-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.1.0)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatible-green)](https://www.home-assistant.io/)
 [![License](https://img.shields.io/badge/License-Same%20as%20upstream-lightgrey)](LICENSE)
@@ -149,7 +149,7 @@ The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Micropho
 
 ## Why This Fork
 
-This project tracks upstream ESPHome closely (currently **2026.12.1**), ships fixes for LED/timer/button logic and DAC power management as they're found, and runs `clang-tidy` and pre-commit linting on every change. It's a smaller, focused codebase maintained specifically for the Satellite1 hardware, with a release cadence built around getting fixes and upstream ESPHome improvements out quickly.
+This project tracks upstream ESPHome closely (currently **2026.12.2**), ships fixes for LED/timer/button logic and DAC power management as they're found, and runs `clang-tidy` and pre-commit linting on every change. It's a smaller, focused codebase maintained specifically for the Satellite1 hardware, with a release cadence built around getting fixes and upstream ESPHome improvements out quickly.
 
 Both this fork and the official [FutureProofHomes firmware](https://github.com/FutureProofHomes/Satellite1-ESPHome) target the same hardware and both build on Sendspin. The main differences are the release cadence and the XMOS firmware: this fork runs its own [XMOS firmware](https://github.com/remcom/Satellite1-XMOS) with direction of arrival, beamforming and the AEC4 echo cancellation mode.
 
@@ -161,7 +161,7 @@ Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**
 
 | | This fork v2.0.4 | FPH v0.2.2 | FPH v0.3.0-beta.0 |
 | --- | --- | --- | --- |
-| ESPHome | 2026.12.1 (ESP-IDF 6.1.1) | 2026.10.2 | 2026.10.2 |
+| ESPHome | 2026.12.2 (ESP-IDF 6.1.1) | 2026.10.2 | 2026.10.2 |
 | XMOS firmware it installs | v2.1.0 (this fork's) | v1.1.0 | v1.2.0-beta.0 |
 | Drivers kept locally | `satellite1`, `memory_flasher`; everything else from ESPHome core | + `i2s_audio`, `fusb302b`, `tas2780`, `satellite1_radar`, `ltr_als_ps`, `speaker_source` | + `ethernet`, `w5500_link_monitor` |
 | Music bit depth | 24-bit (32-bit mixer) | 16-bit | 16-bit |
