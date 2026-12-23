@@ -13,7 +13,12 @@ voice_assistant:
 
 wifi:
   on_disconnect:
-    - ble.enable:
+    # Ethernet turns WiFi off when it connects, see ethernet.yaml
+    - if:
+        condition:
+          not: ethernet.connected
+        then:
+          - ble.enable:
   on_connect:
     - delay: 5s  # Gives time for improv results to be transmitted
     - ble.disable:

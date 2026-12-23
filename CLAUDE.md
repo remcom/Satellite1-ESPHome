@@ -67,6 +67,12 @@ Everything else (i2s_audio full duplex bus, fusb302b, tas2780, pcm5122, resample
 
 `common/speaker_eq.yaml` builds the filters (profile + bass + treble, max 8) and sends them with `set_speaker_eq` in one message. `apply_output_audio_settings` (`common/media_player.yaml`) must run after every output switch (`router.speaker.switch_output`): it sends the equalizer and the echo reference, which both differ between speaker and line-out. Protocol: `docs/device-control-spi-protocol.md` in Satellite1-XMOS.
 
+### Ethernet (PoE Shoe)
+
+`common/ethernet.yaml` is in every build; there is no PoE variant. ESPHome core probes for a W5500 with a link (`on_link_detected`) and only then starts the driver. Ethernet connecting turns WiFi and BLE off, disconnecting turns them on again. Use `network::is_connected()` instead of WiFi checks in lambdas and scripts.
+
+The W5500 shares `spi_0` with the XMOS, but core runs it in SPI mode 0 and the XMOS needs mode 3. `Satellite1::enable()` therefore owns the chip select and sends one byte before asserting it, so the clock is at its mode 3 idle level. Don't replace it with the plain `SPIDevice::enable()`: XMOS flash writes then fail after any W5500 traffic, including the probe.
+
 ## Key Component IDs
 
 Important IDs used across YAML configs:

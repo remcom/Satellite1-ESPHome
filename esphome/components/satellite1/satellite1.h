@@ -289,6 +289,18 @@ class Satellite1 : public Component,
   void loop() override;
 
   /**
+   * @brief Takes the SPI bus and selects the XMOS, or its flash in direct access mode.
+   *
+   * The W5500 on the same bus runs in SPI mode 0, the XMOS in mode 3. The clock only moves to the
+   * idle level of mode 3 with the first transfer after taking the bus. With chip select already low
+   * that is an extra clock edge, which shifts the whole frame and makes the flash ignore a write
+   * enable. So send one byte before selecting. Hides SPIDevice::enable().
+   */
+  void enable();
+  /// Deselects the XMOS and releases the SPI bus. Hides SPIDevice::disable().
+  void disable();
+
+  /**
    * @brief Communicates with the XMOS device controller for resource-specific operations.
    *
    * This function facilitates communication with the XMOS device controller, which exposes
@@ -507,6 +519,7 @@ class Satellite1 : public Component,
   uint32_t last_attempt_timestamp_{0};
 
   uint8_t dc_status_register_[DC_STATUS_REGISTER::REGISTER_LEN]{};
+  GPIOPin *select_pin_{nullptr};  ///< chip select, see enable()
   bool spi_flash_direct_access_enabled_{false};
 
   uint8_t spi_transfer_buffer_[256 + 3];  // Reusable buffer for SPI transfers

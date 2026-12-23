@@ -141,6 +141,7 @@ The XMOS firmware is embedded in the ESP firmware and runs both. Pick **Micropho
 - **XMOS firmware updates** as a regular Home Assistant update with progress, automatic fallback to the embedded image, and failure reasons
 - **ESPHome Dashboard adoption** and remote compile (`satellite1-dashboard.yaml`, `satellite1-remote.yaml`)
 - **Fast WiFi reconnect** after a reboot (DHCP lease cache)
+- **Wired network (experimental)** — with the FutureProofHomes **PoE Shoe** (W5500) and a cable, the device uses Ethernet and turns WiFi and BLE off; unplug the cable and it goes back to WiFi. The same firmware runs with and without the board. **Network Interface** shows which one is in use. Not tested on the board yet
 - **Power management** — TAS2780 and PCM5122 power down when idle
 - **Opt-in: share the microphone with Sendspin** — stream the XMOS-processed mic to a Sendspin server (intercom, room audio). Build-it-yourself only, off by default, see `common/sendspin_source.yaml`
 
@@ -173,7 +174,7 @@ Latest releases, as of December 2026: this fork **v2.0.4**, FutureProofHomes [**
 | Radar | Separate LD2410 and LD2450 builds | One build that detects the radar | One build that detects the radar |
 | Wake words | Okay Nabu, Hey Jarvis, Hey Mycroft, Stop | Okay Nabu, Hey Jarvis, Stop | Okay Nabu, Hey Jarvis, Stop |
 | Speaker EQ | — | — | EQ profile select for the red (before 9/26) and black (after 9/26) crossover boards, applied in the XMOS |
-| Ethernet | — | — | PoE Shoe (W5500), falls back to Wi-Fi |
+| Ethernet | PoE Shoe (W5500), experimental; switches to and from Wi-Fi without a restart | — | PoE Shoe (W5500), falls back to Wi-Fi |
 | Wake word verification by Home Assistant | Yes (Home Assistant 2026.12 or newer) | — | — |
 | Ambient light calibration | Calibration factor in Home Assistant | Calibration factor in Home Assistant | Calibration factor in Home Assistant |
 | Secure build (encrypted NVS, signed OTA) | Yes | — | — |
@@ -271,6 +272,7 @@ esphome logs config/satellite1.yaml
 | ------- | -------- |
 | `core_board.yaml` | ESP32-S3, I2S bus, microphones, core sensors |
 | `wifi_improv.yaml` | WiFi and BLE Improv |
+| `ethernet.yaml` | Ethernet through the PoE Shoe (W5500), switching between Ethernet and WiFi, Network Interface sensor |
 | `hat_sensors.yaml` | Temperature, humidity, illuminance |
 | `buttons.yaml` | Buttons, action button events, factory reset |
 | `home_assistant.yaml` | Restart/reset, wake sound, mute, XMOS Firmware sensor |

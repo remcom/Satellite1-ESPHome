@@ -19,6 +19,11 @@ static constexpr size_t FW_VERSION_STR_MAX_LEN = 32;
 static const char *const PORT_NAMES[] = {"INPUT_A", "INPUT_B", "OUTPUT_A"};
 
 void Satellite1::setup() {
+  // Taken over from the SPI delegate, see enable()
+  this->select_pin_ = this->cs_;
+  this->cs_ = nullptr;
+  this->select_pin_->setup();
+  this->select_pin_->digital_write(true);
   this->spi_setup();
   this->enable();
   this->transfer_byte(0);
@@ -30,6 +35,17 @@ void Satellite1::setup() {
 
   memset(this->xmos_fw_version_, 0, sizeof(this->xmos_fw_version_));
   this->dfu_get_fw_version_();
+}
+
+void Satellite1::enable() {
+  SPIDevice::enable();
+  this->transfer_byte(0);
+  this->select_pin_->digital_write(false);
+}
+
+void Satellite1::disable() {
+  this->select_pin_->digital_write(true);
+  SPIDevice::disable();
 }
 
 void Satellite1::dump_config() {
