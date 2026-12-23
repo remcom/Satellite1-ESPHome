@@ -7,7 +7,6 @@
 #include "esphome/core/gpio.h"
 #include "esphome/core/helpers.h"
 
-#include <cassert>
 #include <functional>
 #include <string>
 
@@ -352,25 +351,6 @@ class Satellite1 : public Component,
    *                       issues or ignored commands.
    */
   bool request_status_register_update();
-
-  /**
-   * @brief Retrieves the cached value of a specific status register.
-   *
-   * This function returns the current value of a specific status register from the
-   * locally cached `dc_status_register_` buffer. It does not trigger a status
-   * update from the XMOS device controller. To ensure the cached values are up to
-   * date, call `request_status_register_update` before using this function.
-   *
-   * @param reg          The identifier of the status register to query as defined in
-   *                     `DC_STATUS_REGISTER`.
-   *
-   * @return             The cached value of the requested status register as an 8-bit
-   *                     unsigned integer.
-   */
-  uint8_t get_dc_status(DC_STATUS_REGISTER::RegisterId reg) const {
-    assert(reg < DC_STATUS_REGISTER::REGISTER_LEN);
-    return this->dc_status_register_[reg];
-  }
 
   /**
    * @brief Reads the latest direction of arrival from the XMOS audio servicer.
