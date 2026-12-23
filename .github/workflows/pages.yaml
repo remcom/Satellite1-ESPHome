@@ -1,0 +1,100 @@
+---
+name: Deploy web installer
+
+# The web installer (site/) is published to GitHub Pages together with the
+# latest stable firmware. The browser installer can't fetch firmware from
+# GitHub releases (no CORS headers), so the bins have to be served by Pages;
+# they are downloaded here instead of committed to the repo.
+#
+# Runs after every successful release build, and by hand to publish a change
+# to site/. Both run on the default branch, which the github-pages environment
+# allows; a release itself runs on its tag ref, which it doesn't.
+
+# yamllint disable-line rule:truthy
+on:
+  workflow_run:
+    workflows: ["Build ESPHome firmware on release"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a deploy half-way through; a newer one waits for it instead.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A beta release also gets here: it redeploys the same stable firmware,
+    # which costs nothing and picks up any change to site/ on the way.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: site
+          sparse-checkout-cone-mode: false
+
+      # Same URLs as when Pages served the repo root of main: the installer at
+      # /site/, and the root sends visitors there.
+      - name: Assemble site with the latest firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp -R site _site/site
+          gh release download latest --repo "${GITHUB_REPOSITORY}" \
+            --pattern "satellite1.bin" \
+            --pattern "satellite1.ld2410.bin" \
+            --pattern "satellite1.ld2450.bin" \
+            --pattern "satellite1.secure.bin" \
+            --dir _site/site/manifests \
+            --clobber
+
+          # Every installer manifest must point at a bin that is there
+          for manifest in _site/site/manifests/*.json; do
+            for p in $(grep -oE '"path":[[:space:]]*"[^"]+"' "${manifest}" | cut -d'"' -f4); do
+              if [ ! -f "_site/site/manifests/${p}" ]; then
+                echo "::error::${manifest} references '${p}', which is missing"
+                exit 1
+              fi
+            done
+          done
+
+          cat > _site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <title>Satellite1 web installer</title>
+            <link rel="canonical" href="site/">
+            <meta http-equiv="refresh" content="0; url=site/">
+          </head>
+          <body><a href="site/">Satellite1 web installer</a></body>
+          </html>
+          EOF
+          ls -la _site _site/site/manifests
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
