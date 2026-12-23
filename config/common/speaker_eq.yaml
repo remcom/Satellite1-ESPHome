@@ -1,0 +1,144 @@
+# Speaker equalizer, run by the XMOS on everything the device plays, before its echo canceller takes
+# the reference. Needs XMOS firmware with the speaker equalizer (v2.1.0 or newer); with older
+# firmware these settings have no effect.
+#
+# The built-in speaker and the line-out have settings of their own: a correction for the small
+# speaker is wrong for the speakers on the line-out. The settings of the output in use are sent.
+
+number:
+  - platform: template
+    name: "Speaker Bass"
+    id: speaker_bass
+    icon: "mdi:music-clef-bass"
+    entity_category: config
+    unit_of_measurement: "dB"
+    min_value: -6
+    max_value: 6
+    step: 0.5
+    mode: slider
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    on_value:
+      - script.execute: apply_speaker_eq
+  - platform: template
+    name: "Speaker Treble"
+    id: speaker_treble
+    icon: "mdi:music-clef-treble"
+    entity_category: config
+    unit_of_measurement: "dB"
+    min_value: -6
+    max_value: 6
+    step: 0.5
+    mode: slider
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    on_value:
+      - script.execute: apply_speaker_eq
+  - platform: template
+    name: "Line-Out Bass"
+    id: line_out_bass
+    icon: "mdi:music-clef-bass"
+    entity_category: config
+    unit_of_measurement: "dB"
+    min_value: -6
+    max_value: 6
+    step: 0.5
+    mode: slider
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    on_value:
+      - script.execute: apply_speaker_eq
+  - platform: template
+    name: "Line-Out Treble"
+    id: line_out_treble
+    icon: "mdi:music-clef-treble"
+    entity_category: config
+    unit_of_measurement: "dB"
+    min_value: -6
+    max_value: 6
+    step: 0.5
+    mode: slider
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    on_value:
+      - script.execute: apply_speaker_eq
+
+select:
+  # Correction for the built-in speaker of the Satellite1 smart speaker, by the crossover inside it
+  - platform: template
+    name: "Speaker Equalizer"
+    id: speaker_eq_profile
+    icon: "mdi:equalizer"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    # Order matches PROFILES in apply_speaker_eq
+    options:
+      - "Off"
+      - "Black crossover (after 9/26)"
+      - "Red crossover (before 9/26)"
+    initial_option: "Off"
+    on_value:
+      - script.execute: apply_speaker_eq
+
+script:
+  # Sends the equalizer of the output in use to the XMOS. Also run when the output changes and from
+  # satellite1 on_xmos_connected, the XMOS does not persist it.
+  - id: apply_speaker_eq
+    mode: restart
+    then:
+      # Dragging a slider, or restoring the settings at boot, sends them once
+      - delay: 50ms
+      - lambda: |-
+          using namespace satellite1;
+          if (id(satellite1_id).get_state() != SAT_XMOS_CONNECTED_STATE) {
+            return;
+          }
+          // The profiles are FutureProofHomes' for their smart speaker, github.com/FutureProofHomes/Satellite1-ESPHome
+          struct Profile {
+            float preamp_db;
+            uint8_t count;
+            SpeakerEqFilter filters[6];
+          };
+          static constexpr Profile PROFILES[] = {
+              {0.0f, 0, {}},
+              {8.0f,
+               6,
+               {{SPEAKER_EQ_FILTER_HIGH_PASS, 60, 0.0f, 1.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 138, -3.0f, 1.93f},
+                {SPEAKER_EQ_FILTER_PEAK, 1600, -4.5f, 4.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 3455, -8.0f, 2.66f},
+                {SPEAKER_EQ_FILTER_PEAK, 13700, -10.0f, 1.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 5700, 7.0f, 3.42f}}},
+              {5.0f,
+               6,
+               {{SPEAKER_EQ_FILTER_HIGH_PASS, 66, 0.0f, 1.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 850, -4.6f, 0.7f},
+                {SPEAKER_EQ_FILTER_PEAK, 2000, -4.9f, 1.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 2800, -5.0f, 3.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 8000, -2.0f, 1.0f},
+                {SPEAKER_EQ_FILTER_PEAK, 5000, 4.0f, 1.0f}}},
+          };
+
+          const bool line_out = id(router_speaker).get_active_output() == id(i2s_pcm5122_speaker);
+          const size_t selected = id(speaker_eq_profile).active_index().value_or(0);
+          const Profile &profile = PROFILES[line_out || selected >= std::size(PROFILES) ? 0 : selected];
+          const float bass = line_out ? id(line_out_bass).state : id(speaker_bass).state;
+          const float treble = line_out ? id(line_out_treble).state : id(speaker_treble).state;
+
+          SpeakerEqFilter filters[AUDIO_SPEAKER_EQ_MAX_FILTERS];
+          std::copy_n(profile.filters, profile.count, filters);
+          size_t count = profile.count;
+          filters[count++] = {SPEAKER_EQ_FILTER_LOW_SHELF, 200, bass, 0.71f};
+          filters[count++] = {SPEAKER_EQ_FILTER_HIGH_SHELF, 4000, treble, 0.71f};
+          // Volume is set in the DAC, so music reaches the XMOS at full level: make room for the boost
+          // instead of leaving it all to the limiter
+          const float preamp = profile.preamp_db - std::max({0.0f, bass, treble});
+          if (id(satellite1_id).set_speaker_eq(preamp, -1.0f, filters, count)) {
+            ESP_LOGD("speaker_eq", "%s: %s, bass %+.1f dB, treble %+.1f dB", line_out ? "Line-out" : "Speaker",
+                     line_out ? "no profile" : id(speaker_eq_profile).current_option().c_str(), bass, treble);
+          }

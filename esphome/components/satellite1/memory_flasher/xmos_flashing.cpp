@@ -5,6 +5,7 @@
 #include "esphome/core/log.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cinttypes>
 
 namespace esphome::satellite1 {

@@ -7,7 +7,6 @@
 #include "esphome/core/gpio.h"
 #include "esphome/core/helpers.h"
 
-#include <cassert>
 #include <functional>
 #include <string>
 
@@ -94,6 +93,9 @@ enum DcAudioCmdId {
   SET_CH1_AGC = 12,
   // From the XMOS firmware that runs fixed_delay and aec4 from one image. Older firmware rejects it.
   SET_AEC_MODE = 13,
+  // From the XMOS firmware with a speaker equalizer. Older firmware rejects them.
+  SET_SPEAKER_EQ = 14,
+  GET_SPEAKER_EQ_STATUS = (15 | CONTROL_CMD_READ_BIT),
 };
 }  // namespace DC_AUDIO_CMD
 
@@ -103,6 +105,14 @@ static const uint8_t AUDIO_DOA_PAYLOAD_LEN = 4;
 static const uint8_t AUDIO_DOA_FLAG_VALID = 1 << 0;
 static const uint8_t AUDIO_DOA_FLAG_UPDATED = 1 << 1;
 static const uint8_t AUDIO_BEAM_PAYLOAD_LEN = 2;
+static const uint8_t AUDIO_SPEAKER_EQ_VERSION = 1;
+static const uint8_t AUDIO_SPEAKER_EQ_MAX_FILTERS = 8;
+static const uint8_t AUDIO_SPEAKER_EQ_HEADER_LEN = 4;
+static const uint8_t AUDIO_SPEAKER_EQ_FILTER_LEN = 7;
+static const uint8_t AUDIO_SPEAKER_EQ_PAYLOAD_LEN =
+    AUDIO_SPEAKER_EQ_HEADER_LEN + AUDIO_SPEAKER_EQ_MAX_FILTERS * AUDIO_SPEAKER_EQ_FILTER_LEN;
+static const uint8_t AUDIO_SPEAKER_EQ_STATUS_PAYLOAD_LEN = 10;
+static const uint8_t AUDIO_SPEAKER_EQ_STATUS_VERSION = 1;
 static const uint8_t AUDIO_WAKE_TIMING_PAYLOAD_LEN = 8;
 static const uint8_t AUDIO_WAKE_TIMING_VERSION = 1;
 static const uint8_t AUDIO_WAKE_TIMING_FLAG_HANDLED = 1 << 0;  ///< a wake word was handled since the XMOS started
@@ -195,6 +205,37 @@ struct DoaResult {
   bool updated;        ///< a result was produced in the most recent audio frame
 };
 
+/// Filter types of the speaker equalizer. High and low pass are 12 dB/oct.
+enum SpeakerEqFilterType : uint8_t {
+  SPEAKER_EQ_FILTER_NONE = 0,
+  SPEAKER_EQ_FILTER_PEAK = 1,
+  SPEAKER_EQ_FILTER_LOW_SHELF = 2,
+  SPEAKER_EQ_FILTER_HIGH_SHELF = 3,
+  SPEAKER_EQ_FILTER_HIGH_PASS = 4,
+  SPEAKER_EQ_FILTER_LOW_PASS = 5,
+};
+
+struct SpeakerEqFilter {
+  SpeakerEqFilterType type;
+  uint16_t frequency;  ///< Hz, 20 to 20000
+  float gain_db;       ///< -30 to +12 dB, 0 for high and low pass
+  float q;             ///< 0.1 to 10
+};
+
+enum SpeakerEqState : uint8_t {
+  SPEAKER_EQ_STATE_OFF = 0,
+  SPEAKER_EQ_STATE_ACTIVE = 1,
+  SPEAKER_EQ_STATE_OVERLOAD = 2,  ///< switched off by the XMOS because it took too much processing time
+};
+
+struct SpeakerEqStatus {
+  SpeakerEqState state;
+  uint8_t result;        ///< of the last configuration: 0 accepted, 1 invalid, 2 boosts too much
+  float limited_db;      ///< deepest limiting since the previous read
+  uint16_t time_us;      ///< processing time of the last 15 ms frame
+  uint16_t max_time_us;  ///< longest since the previous read
+};
+
 /// How long the last wake word took to reach the XMOS, see DC_AUDIO_CMD::GET_WAKE_TIMING.
 struct WakeTiming {
   bool handled;            ///< a wake word was handled since the XMOS started
@@ -245,6 +286,18 @@ class Satellite1 : public Component,
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::IO; }
   void loop() override;
+
+  /**
+   * @brief Takes the SPI bus and selects the XMOS, or its flash in direct access mode.
+   *
+   * The W5500 on the same bus runs in SPI mode 0, the XMOS in mode 3. The clock only moves to the
+   * idle level of mode 3 with the first transfer after taking the bus. With chip select already low
+   * that is an extra clock edge, which shifts the whole frame and makes the flash ignore a write
+   * enable. So send one byte before selecting. Hides SPIDevice::enable().
+   */
+  void enable();
+  /// Deselects the XMOS and releases the SPI bus. Hides SPIDevice::disable().
+  void disable();
 
   /**
    * @brief Communicates with the XMOS device controller for resource-specific operations.
@@ -300,25 +353,6 @@ class Satellite1 : public Component,
   bool request_status_register_update();
 
   /**
-   * @brief Retrieves the cached value of a specific status register.
-   *
-   * This function returns the current value of a specific status register from the
-   * locally cached `dc_status_register_` buffer. It does not trigger a status
-   * update from the XMOS device controller. To ensure the cached values are up to
-   * date, call `request_status_register_update` before using this function.
-   *
-   * @param reg          The identifier of the status register to query as defined in
-   *                     `DC_STATUS_REGISTER`.
-   *
-   * @return             The cached value of the requested status register as an 8-bit
-   *                     unsigned integer.
-   */
-  uint8_t get_dc_status(DC_STATUS_REGISTER::RegisterId reg) const {
-    assert(reg < DC_STATUS_REGISTER::REGISTER_LEN);
-    return this->dc_status_register_[reg];
-  }
-
-  /**
    * @brief Reads the latest direction of arrival from the XMOS audio servicer.
    *
    * The XMOS only updates the DOA during speech while no audio is played back.
@@ -369,6 +403,23 @@ class Satellite1 : public Component,
 
   /// Selects the channels the XMOS echo canceller runs on. Not persisted by the XMOS.
   bool set_aec_mode(XMOSAecMode mode);
+
+  /**
+   * @brief Sets the equalizer and limiter the XMOS runs on everything the speaker or line-out plays.
+   *
+   * Replaces the previous configuration, without a click. No filters with an effect and a preamp of
+   * 0 dB switch it off. Not persisted by the XMOS.
+   *
+   * @param preamp_db   gain, -24 to +12 dB in steps of 0.5
+   * @param ceiling_db  peak level the limiter holds the output under, -12 to 0 dBFS in steps of 0.5
+   * @param filters     filters, applied in order
+   * @param count       number of filters, up to AUDIO_SPEAKER_EQ_MAX_FILTERS
+   * @return false if the transfer failed, the configuration was rejected or the XMOS firmware has no equalizer
+   */
+  bool set_speaker_eq(float preamp_db, float ceiling_db, const SpeakerEqFilter *filters, size_t count);
+
+  /// Reads the equalizer state. @return false if the transfer failed or the XMOS firmware has no equalizer
+  bool read_speaker_eq_status(SpeakerEqStatus &status);
 
   /**
    * @brief Reports a wake word, or the end of the conversation it started, to the XMOS.
@@ -448,6 +499,7 @@ class Satellite1 : public Component,
   uint32_t last_attempt_timestamp_{0};
 
   uint8_t dc_status_register_[DC_STATUS_REGISTER::REGISTER_LEN]{};
+  GPIOPin *select_pin_{nullptr};  ///< chip select, see enable()
   bool spi_flash_direct_access_enabled_{false};
 
   uint8_t spi_transfer_buffer_[256 + 3];  // Reusable buffer for SPI transfers

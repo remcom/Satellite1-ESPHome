@@ -3,6 +3,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
+#include <cmath>
 #include <cstring>
 
 namespace esphome::satellite1 {
@@ -18,6 +19,11 @@ static constexpr size_t FW_VERSION_STR_MAX_LEN = 32;
 static const char *const PORT_NAMES[] = {"INPUT_A", "INPUT_B", "OUTPUT_A"};
 
 void Satellite1::setup() {
+  // Taken over from the SPI delegate, see enable()
+  this->select_pin_ = this->cs_;
+  this->cs_ = nullptr;
+  this->select_pin_->setup();
+  this->select_pin_->digital_write(true);
   this->spi_setup();
   this->enable();
   this->transfer_byte(0);
@@ -29,6 +35,17 @@ void Satellite1::setup() {
 
   memset(this->xmos_fw_version_, 0, sizeof(this->xmos_fw_version_));
   this->dfu_get_fw_version_();
+}
+
+void Satellite1::enable() {
+  SPIDevice::enable();
+  this->transfer_byte(0);
+  this->select_pin_->digital_write(false);
+}
+
+void Satellite1::disable() {
+  this->select_pin_->digital_write(true);
+  SPIDevice::disable();
 }
 
 void Satellite1::dump_config() {
@@ -415,6 +432,60 @@ bool Satellite1::set_aec_mode(XMOSAecMode mode) {
     return false;
   }
   this->aec_mode_ = mode;
+  return true;
+}
+
+bool Satellite1::set_speaker_eq(float preamp_db, float ceiling_db, const SpeakerEqFilter *filters, size_t count) {
+  if (count > AUDIO_SPEAKER_EQ_MAX_FILTERS) {
+    ESP_LOGE(TAG, "Speaker equalizer has %zu filters (max %u)", count, AUDIO_SPEAKER_EQ_MAX_FILTERS);
+    return false;
+  }
+  auto put_u16 = [](uint8_t *at, uint16_t value) {
+    at[0] = value & 0xFF;
+    at[1] = value >> 8;
+  };
+  uint8_t payload[AUDIO_SPEAKER_EQ_PAYLOAD_LEN]{};
+  payload[0] = AUDIO_SPEAKER_EQ_VERSION;
+  payload[1] = static_cast<uint8_t>(static_cast<int8_t>(lroundf(clamp(preamp_db, -24.0f, 12.0f) * 2.0f)));
+  payload[2] = static_cast<uint8_t>(lroundf(clamp(-ceiling_db, 0.0f, 12.0f) * 2.0f));
+  for (size_t i = 0; i < count; i++) {
+    uint8_t *record = &payload[AUDIO_SPEAKER_EQ_HEADER_LEN + i * AUDIO_SPEAKER_EQ_FILTER_LEN];
+    record[0] = filters[i].type;
+    put_u16(&record[1], filters[i].frequency);
+    put_u16(&record[3], static_cast<uint16_t>(static_cast<int16_t>(lroundf(filters[i].gain_db * 100.0f))));
+    put_u16(&record[5], static_cast<uint16_t>(lroundf(filters[i].q * 100.0f)));
+  }
+  if (!this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::SET_SPEAKER_EQ, payload, sizeof(payload))) {
+    return false;
+  }
+  // Writes don't return their result, so ask for it
+  SpeakerEqStatus status{};
+  if (!this->read_speaker_eq_status(status)) {
+    ESP_LOGD(TAG, "The XMOS firmware has no speaker equalizer");
+    return false;
+  }
+  if (status.result != 0) {
+    ESP_LOGW(TAG, "The XMOS rejected the speaker equalizer settings: %s",
+             status.result == 2 ? "too much boost" : "invalid value");
+    return false;
+  }
+  return true;
+}
+
+bool Satellite1::read_speaker_eq_status(SpeakerEqStatus &status) {
+  uint8_t resp[AUDIO_SPEAKER_EQ_STATUS_PAYLOAD_LEN]{};
+  if (!this->transfer(DC_RESOURCE::AUDIO, DC_AUDIO_CMD::GET_SPEAKER_EQ_STATUS, resp, sizeof(resp))) {
+    return false;
+  }
+  if (resp[0] != AUDIO_SPEAKER_EQ_STATUS_VERSION) {
+    ESP_LOGV(TAG, "Unknown speaker equalizer status version %u", resp[0]);
+    return false;
+  }
+  status.state = static_cast<SpeakerEqState>(resp[1]);
+  status.result = resp[2];
+  status.limited_db = encode_value_le<uint16_t>(&resp[4]) / 100.0f;
+  status.time_us = encode_value_le<uint16_t>(&resp[6]);
+  status.max_time_us = encode_value_le<uint16_t>(&resp[8]);
   return true;
 }
 

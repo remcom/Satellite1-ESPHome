@@ -63,6 +63,16 @@ Everything else (i2s_audio full duplex bus, fusb302b, tas2780, pcm5122, resample
 - The image is fetched by a tag-carrying name (`satellite1_xmos-${xmos_fw_version}.factory.bin`) from `xmos_fw_release_url`, so the build needs internet.
 - The XMOS persists nothing: every setting is re-sent from `on_xmos_connected` (`apply_xmos_mic_settings`). New settings must be added there and, if a preset sets them, to the 7-value preset tuples (`xmos_preset_cover_on/off`), `xmos_apply_mic_setup` and `xmos_mic_setup_check`, plus `- script.execute: xmos_mic_setup_check` in the setting's on_value.
 
+### Speaker equalizer
+
+`common/speaker_eq.yaml` builds the filters (profile + bass + treble, max 8) and sends them with `set_speaker_eq` in one message. `apply_output_audio_settings` (`common/media_player.yaml`) must run after every output switch (`router.speaker.switch_output`): it sends the equalizer and the echo reference, which both differ between speaker and line-out. Protocol: `docs/device-control-spi-protocol.md` in Satellite1-XMOS.
+
+### Ethernet (PoE Shoe)
+
+`common/ethernet.yaml` is in every build; there is no PoE variant. ESPHome core probes for a W5500 with a link (`on_link_detected`) and only then starts the driver. Ethernet connecting turns WiFi and BLE off, disconnecting turns them on again. Use `network::is_connected()` instead of WiFi checks in lambdas and scripts.
+
+The W5500 shares `spi_0` with the XMOS, but core runs it in SPI mode 0 and the XMOS needs mode 3. `Satellite1::enable()` therefore owns the chip select and sends one byte before asserting it, so the clock is at its mode 3 idle level. Don't replace it with the plain `SPIDevice::enable()`: XMOS flash writes then fail after any W5500 traffic, including the probe.
+
 ## Key Component IDs
 
 Important IDs used across YAML configs:
@@ -79,7 +89,7 @@ Important IDs used across YAML configs:
 - ESPHome version pinned in `requirements.txt` (the single source of truth; CI's build workflow passes that version to build-action as the image tag. A dev commit SHA also works if its trailing comment names the matching nightly image tag, e.g. `2026.11.0-dev20261101`; `min_version` in `satellite1.base.yaml` is the floor for dashboard builds. After changing the pin, reinstall with `pip install --force-reinstall --no-deps`)
 - Python 3.12-3.14 required (ESPHome constraint: `requires-python = ">=3.12.0,<3.15"`)
 - XMOS firmware version defined in `satellite1.base.yaml` (`xmos_fw_version` substitution)
-- User docs: `README.md` (feature overview), `docs/XMOS.md` (XMOS settings/variants). Release notes are drafted as `RELEASE_NOTES_vX.Y.Z-betaN.md` in the repo root (untracked) and follow the previous release's structure
+- User docs: `README.md` (feature overview), `docs/XMOS.md` (XMOS settings/variants). Release notes are drafted as `docs/release-notes/RELEASE_NOTES_vX.Y.Z-betaN.md` and follow the previous release's structure
 
 ## Release notes structure
 
@@ -98,7 +108,7 @@ Intro: 1-3 short paragraphs, what this release is and why to update.
 ## 🔄 Updating / ↩️ Going back / 📦 Firmware variants / 🔗 Full Changelog / 💬 Feedback
 ```
 
-- Keep the summary part **under ~3 KB** (CI warns and truncates at 4 KB). Check with `awk 'NR==1 && /^# /{next} /^## /{exit} {print}' RELEASE_NOTES_vX.Y.Z.md | wc -c`
+- Keep the summary part **under ~3 KB** (CI warns and truncates at 4 KB). Check with `awk 'NR==1 && /^# /{next} /^## /{exit} {print}' docs/release-notes/RELEASE_NOTES_vX.Y.Z.md | wc -c`
 - The summary must make sense on its own: no in-page anchor links (`#-updating-...`), they don't work in HA. Use absolute URLs
 - Never put a line starting with `## ` in the intro; that ends the summary early
 
