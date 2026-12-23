@@ -1,0 +1,60 @@
+# Wired network through the FutureProofHomes PoE Shoe (W5500), on the SPI bus of the XMOS.
+#
+# Every build includes this. ESPHome only looks for a W5500 with a link every 2 s until it finds one,
+# so without the board, or without a cable, the device just runs on WiFi. Ethernet goes first: WiFi and
+# BLE are off while it is connected and come back when it isn't. None of this needs a restart.
+
+network:
+  id: network_id
+  priority:
+    - ethernet
+    - wifi
+
+ethernet:
+  id: ethernet_id
+  type: W5500
+  spi_id: spi_0
+  cs_pin:
+    number: GPIO3
+    ignore_strapping_warning: true
+  interrupt_pin: GPIO38
+  reset_pin: GPIO2
+  # The driver and its buffers are only set up once a cable is found
+  enable_on_boot: false
+  on_link_detected:
+    - ethernet.enable:
+  on_connect:
+    - wifi.disable:
+    # The voice assistant waits for BLE to be off, see startup_hooks.yaml
+    - ble.disable:
+    - lambda: id(improv_ble_in_progress) = false;
+    - script.execute: control_leds
+  on_disconnect:
+    - wifi.enable:
+    # As when WiFi drops: allows setting up WiFi until it connects, which turns BLE off again
+    - ble.enable:
+    - script.execute: control_leds
+
+text_sensor:
+  - platform: template
+    name: Network Interface
+    id: network_interface
+    icon: mdi:lan
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: |-
+      const char *active;
+      switch (id(network_id).get_active_interface()) {
+        case network::NetworkInterface::NETWORK_INTERFACE_ETHERNET:
+          active = "Ethernet";
+          break;
+        case network::NetworkInterface::NETWORK_INTERFACE_WIFI:
+          active = "Wi-Fi";
+          break;
+        default:
+          return {};
+      }
+      if (id(network_interface).state == active) {
+        return {};
+      }
+      return std::string(active);
