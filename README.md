@@ -2,7 +2,7 @@
 
 **Actively maintained ESPHome firmware for the FutureProofHomes Satellite1 voice assistant: local voice control, synchronized 24-bit multi-room audio, a four-mic XMOS beamforming front end, and presence detection — tracking upstream ESPHome closely.**
 
-[![Stable](https://img.shields.io/badge/Stable-v2.0.5-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.5)
+[![Stable](https://img.shields.io/badge/Stable-v2.0.7-brightgreen)](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.7)
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.2-blue)](https://esphome.io)
 [![XMOS](https://img.shields.io/badge/XMOS-v2.1.0-purple)](https://github.com/remcom/Satellite1-XMOS/releases/tag/v2.1.0)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatible-green)](https://www.home-assistant.io/)
@@ -15,17 +15,20 @@
 This is an actively maintained ESPHome firmware fork for the [FutureProofHomes Satellite1](https://futureproofhomes.net/) (Core Board + HAT) voice assistant hardware, built around **Sendspin** — ESPHome's native, in-tree audio synchronization protocol — for synchronized multi-room music playback alongside full local voice assistant support.
 
 > [!NOTE]
-> **Updating from v1.4.x?** v2.0.0 reflashes the XMOS chip automatically on the first boot (about a minute, don't unplug it). The direction-based mic features (Beam, Follow talker, Beam Steering, Direction Indicator) still need the top cover removed; the default settings work with the cover on. See the [v2.0.0 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.0).
+> **Updating from v2.0.5 or older?** The XMOS is flashed to v2.1.0 on the first boot (about a minute, no internet needed, don't unplug it); your settings are kept. There is no v2.0.6 release: v2.0.7 replaces it. See the [v2.0.7 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.7).
+>
+> **Updating from v1.4.x?** v2.0.0 and newer reflash the XMOS chip automatically on the first boot (about a minute, don't unplug it). The direction-based mic features (Beam, Follow talker, Beam Steering, Direction Indicator) still need the top cover removed; the default settings work with the cover on. See the [v2.0.0 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.0).
 >
 > **Updating from v2.0.0–v2.0.2?** **Microphone Setup** replaces the **XMOS Firmware Variant** select and the **Reset XMOS Audio Settings** button; update automations that use them. See the [v2.0.3 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.3).
 >
-> **Updating from v2.0.3 or older?** v2.0.4 and newer need **Home Assistant 2026.9 or newer**. The XMOS is flashed to v2.0.3 on the first boot (about a minute, no internet needed, don't unplug it); your Microphone Setup is kept. See the [v2.0.4 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4).
+> **Updating from v2.0.3 or older?** v2.0.4 and newer need **Home Assistant 2026.9 or newer**. See the [v2.0.4 release notes](https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.4).
 
 ### Highlights
 
 - 🎶 **Sendspin multi-room audio** — synchronized playback across Satellite1s and other Sendspin players, streamed in **24-bit** FLAC or PCM from Music Assistant
 - 🎙️ **Local voice assistant** — on-device wake words, Home Assistant Assist, timers, announcements
 - 🎯 **XMOS four-mic front end** — echo cancellation, noise suppression, beamforming, direction of arrival and wake word beam steering, set up with one **Microphone Setup** choice: *Cover on* or *Cover off* ([guide](docs/XMOS.md))
+- 🎚️ **Speaker equalizer** — correction for the built-in speaker, plus bass and treble for the speaker and the line-out separately
 - 📡 **Presence detection** — optional LD2410 or LD2450 mmWave radar builds
 - 🔊 **Speaker and line-out** — TAS2780 amplifier and PCM5122 line-out DAC, auto power-down when idle
 - 🔁 **OTA updates** — stable and beta channels, XMOS updates as a Home Assistant update entity
@@ -68,6 +71,7 @@ After installing, the device starts a **BLE Improv** session so you can set up W
 
 - **On-device wake words** with microWakeWord: **Okay Nabu**, **Hey Jarvis**, **Hey Mycroft**, plus **Stop** to end a timer or a reply
 - **Wake word sensitivity** — *Slightly*, *Moderately* or *Very sensitive*
+- **Wake word verification** — Home Assistant can check the wake word before it responds. Opt-in Home Assistant Labs feature, needs Home Assistant 2026.12 or newer with the Voice app
 - **Wake word runs during music** — full-duplex I2S keeps the mics live while the speaker plays, and the XMOS removes the device's own audio
 - **Both XMOS channels to Home Assistant** — HA 2026.6+ picks the better one per pipeline stage
 - **Timers** — voice timers with LED countdown, a ringing sound and auto-stop
@@ -155,11 +159,11 @@ Both this fork and the official [FutureProofHomes firmware](https://github.com/F
 
 ### Compared with the official firmware
 
-Latest releases, as of December 2026: this fork **v2.0.5** (stable) and **v2.0.6** (beta), FutureProofHomes [**v0.3.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.3.0) (stable) and the release before it, [**v0.2.2**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2). The table shows the v2.0.6 beta; v2.0.5 has no speaker equalizer or Ethernet and installs XMOS firmware v2.0.3.
+Latest releases, as of December 2026: this fork **v2.0.7**, FutureProofHomes [**v0.3.0**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.3.0) (stable) and the release before it, [**v0.2.2**](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases/tag/v0.2.2).
 
 **ESP firmware**
 
-| | This fork v2.0.6 (beta) | FPH v0.2.2 | FPH v0.3.0 |
+| | This fork v2.0.7 | FPH v0.2.2 | FPH v0.3.0 |
 | --- | --- | --- | --- |
 | ESPHome | 2026.12.2 (ESP-IDF 6.1.1) | 2026.10.2 | 2026.10.2 |
 | XMOS firmware it installs | v2.1.0 (this fork's) | v1.1.0 | v1.2.0 |
@@ -175,7 +179,7 @@ Latest releases, as of December 2026: this fork **v2.0.5** (stable) and **v2.0.6
 | Wake words | Okay Nabu, Hey Jarvis, Hey Mycroft, Stop | Okay Nabu, Hey Jarvis, Stop | Okay Nabu, Hey Jarvis, Stop |
 | Speaker EQ | Equalizer select for the black (after 9/26) and red (before 9/26) crossover boards, plus bass and treble for the speaker and the line-out separately, applied in the XMOS | — | EQ profile select for the red (before 9/26) and black (after 9/26) crossover boards, applied in the XMOS |
 | Ethernet | PoE Shoe (W5500), experimental; switches to and from Wi-Fi without a restart | — | PoE Shoe (W5500), falls back to Wi-Fi |
-| Wake word verification by Home Assistant | Yes (Home Assistant 2026.12 or newer) | — | — |
+| Wake word verification by Home Assistant | Yes, opt-in (Home Assistant 2026.12 or newer) | — | — |
 | Ambient light calibration | Calibration factor in Home Assistant | Calibration factor in Home Assistant | Calibration factor in Home Assistant |
 | Secure build (encrypted NVS, signed OTA) | Yes | — | — |
 | XMOS audio quality sensors | Yes (hidden) | — | — |
@@ -218,10 +222,11 @@ What's left locally is the `satellite1` component (SPI link to the XMOS, its set
 
 - **FutureProofHomes Satellite1** (Core Board + HAT)
 - **Optional:** LD2410 or LD2450 radar sensor
+- **Optional:** PoE Shoe for a wired network (experimental)
 
 ### Software
 
-- **Home Assistant** with a voice assistant pipeline configured (2026.6+ recommended for dual-channel audio)
+- **Home Assistant 2026.9 or newer** with a voice assistant pipeline configured (2026.12 or newer for wake word verification)
 - **Music Assistant** with Sendspin for multi-room music (optional)
 - **Chrome or Edge** for the web installer
 - **To build yourself: ESPHome 2026.12.0 or newer** (also in the Home Assistant ESPHome add-on). ESPHome 2026.11 and older refuse to build this firmware. The build downloads the XMOS image, so it needs internet
@@ -277,6 +282,8 @@ esphome logs config/satellite1.yaml
 | `buttons.yaml` | Buttons, action button events, factory reset |
 | `home_assistant.yaml` | Restart/reset, wake sound, mute, XMOS Firmware sensor |
 | `media_player.yaml` | Media player, Sendspin, mixer, DACs, now-playing sensors |
+| `speaker_eq.yaml` | Speaker equalizer, bass and treble for the speaker and the line-out |
+| `startup_hooks.yaml` | Boot and reconnect steps, boot-time XMOS update |
 | `voice_assistant.yaml` | Voice assistant and microWakeWord |
 | `timer.yaml` | Voice timers |
 | `led_ring.yaml` | LED ring and effects |
@@ -309,7 +316,7 @@ More XMOS-related options are in the [XMOS guide](docs/XMOS.md#for-people-with-t
 ## FAQ
 
 **Is this ready for daily use?**
-Yes, v2.0.5 is the current stable release and works for daily use with the default settings. Betas are for testers; each release has detailed notes on what changed and how to go back.
+Yes, v2.0.7 is the current stable release and works for daily use with the default settings. Betas are for testers; each release has detailed notes on what changed and how to go back.
 
 **Is this affiliated with FutureProofHomes?**
 No. It's an independent, community-maintained fork of their open-source firmware. Hardware design and the original firmware are FutureProofHomes' work.

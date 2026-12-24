@@ -30,12 +30,13 @@
 
     <header class="hero">
       <div class="badge-row">
-        <span class="badge live">v1.3.0 · Stable release</span>
-        <span class="badge">ESPHome 2026.8.0</span>
+        <span class="badge live">v2.0.7 · Stable release</span>
+        <span class="badge">ESPHome 2026.12.2</span>
+        <span class="badge">XMOS v2.1.0</span>
         <span class="badge">Independent fork</span>
       </div>
       <h1>Satellite1, synced with Sendspin</h1>
-      <p>A maintained ESPHome firmware for the FutureProofHomes Satellite1, built around Sendspin — ESPHome's native multi-room audio sync — with close upstream ESPHome tracking and ongoing power-management and hardware-driver fixes.</p>
+      <p>A maintained ESPHome firmware for the FutureProofHomes Satellite1, built around Sendspin — ESPHome's native multi-room audio sync — with a four-mic XMOS front end, a speaker equalizer and close upstream ESPHome tracking.</p>
     </header>
 
     <div class="grid-tiles">
@@ -71,6 +72,14 @@
         is ESPHome's native protocol for synchronized multi-room audio, built into ESPHome core since 2026.6.0. Multiple Satellite1 units play audio in perfect sync throughout your home, with no external sync server to run or maintain.
       </p>
 
+      <h2 class="section-gap">What's new in v2.0.7?</h2>
+      <ul>
+        <li>Speaker equalizer with a profile for the built-in speaker, plus bass and treble for the speaker and the line-out separately</li>
+        <li>Experimental wired network with the FutureProofHomes PoE Shoe, not tested on the board yet</li>
+        <li>XMOS firmware v2.1.0, installed automatically on the first boot</li>
+      </ul>
+      <p>See the <a href="https://github.com/remcom/Satellite1-ESPHome/releases/tag/v2.0.7" target="_blank" rel="noopener">release notes</a> for all changes.</p>
+
       <h2 class="section-gap">What is the hardened variant?</h2>
       <p>
         The <a href="secure.html">hardened build</a> is the default firmware with two additions: your Wi-Fi password and Home Assistant API key are stored encrypted, using a key held inside the chip rather than in flash, and firmware updates must carry a valid signature from this project before the device will install them. Nothing is removed &mdash; voice assistant, Sendspin audio, provisioning and the beta channel all work as usual.
@@ -81,17 +90,17 @@
 
       <h2 class="section-gap">Why an independent fork?</h2>
       <p>
-        This fork tracks upstream ESPHome releases closely (currently 2026.8.0), with fixes for DAC power management, LED/timer logic, and the FUSB302B USB-PD driver landing as they're found. It's not a fork in maintenance limbo: releases are versioned, linted, and built from CI on every change.
+        This fork tracks upstream ESPHome releases closely (currently 2026.12.2) and runs its own <a href="https://github.com/remcom/Satellite1-XMOS" target="_blank" rel="noopener">XMOS firmware</a>, with direction of arrival, beamforming and echo cancellation on all four mics. Every change is linted, and releases are versioned and built by CI.
       </p>
       <p>Both this fork and the <a href="https://github.com/FutureProofHomes/Satellite1-ESPHome" target="_blank" rel="noopener">official FutureProofHomes firmware</a> target the same hardware and now both build on Sendspin — pick whichever release cadence and maintenance style fits your setup.</p>
-      <p>A long-term goal here is upstreaming the Satellite1 hardware drivers into ESPHome core so any ESPHome user can use them directly. The PCM5122 DAC driver is already merged upstream; the TAS2780 amplifier driver is in progress.</p>
+      <p>A long-term goal here is upstreaming the Satellite1 hardware drivers into ESPHome core so any ESPHome user can use them directly. The PCM5122 DAC, TAS2780 amplifier, FUSB302B USB-PD and full-duplex I2S drivers are already merged; what's left here is the link to the XMOS chip and its flasher.</p>
 
       <h2 class="section-gap">Requirements</h2>
       <ul>
         <li>Google Chrome or Microsoft Edge (Web Serial required)</li>
         <li>USB cable connected to your Satellite1</li>
-        <li>Home Assistant with Voice Assistant configured</li>
-        <li>ESPHome 2026.8.0 or newer for building from source</li>
+        <li>Home Assistant 2026.9 or newer with a voice assistant configured</li>
+        <li>ESPHome 2026.12.0 or newer for building from source</li>
       </ul>
 
       <h2 class="section-gap">First-time installation</h2>
